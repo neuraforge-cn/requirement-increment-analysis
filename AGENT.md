@@ -100,7 +100,7 @@ requirement-increment-analysis/
 
 - 页面内联对应物：`SEED`（种子基线）、`MANUAL`（已入库手动增量，启动时从 `data/manual_increments.json` 拉取回填）、`localStorage`（浏览器本地草稿 `draft`）；`allRecords()` 按 `seed → manual → draft` 合并去重。
 - 来源标记：`seed` 种子基线（已入库）、`manual` 手动增量（已入库）、`draft` 本地草稿（仅浏览器，降级兜底）。
-- 表单提交时：前端先 GET 当前 `data/manual_increments.json`，按 id 合并追加条目，再 POST `/mcp/json` 增量写回；同时按 id upsert `data/requirements.json`。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
+- 表单提交时：前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加条目，再 POST `/mcp/json` **整文件覆盖**写回；同时按 id upsert `data/requirements.json`。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
 
 ## 4. 标准工作闭环（每次任务按序执行）
 
@@ -191,9 +191,9 @@ requirement-increment-analysis/
 - 字段约定：
   - `path`：项目内 `.json` **相对路径**；禁止 `..` 与 `.git`，越界返回 422。
   - `content`：**JSON 序列化后的字符串**（二次转义），不是对象；写入前服务端校验 JSON 合法性。
-  - 行为：文件不存在则创建并补齐目录；已存在且双方均为对象时按字段增量合并；落盘为缩进规范 JSON。数组字段按整体替换（追加前需先 GET 当前数组，合并后整份回写）。
+  - 行为：文件不存在则创建并补齐目录；已存在则**整文件覆盖替换**为本次提交的 JSON（不做字段合并）；落盘为缩进规范 JSON。只提交部分字段会清除旧字段。
 - 返回：成功 `{ "code": 0, "message": "ok", "data": { project_name, path, created, content } }`；参数不合法 `422 { "code": 422, "message": "请求参数不正确" }`。
-- 前端对接顺序：GET 当前 JSON → 内存按 id 合并 / upsert → POST 整份对象作为 `content`；`requirements.json` 与 `manual_increments.json` 同此模式。
+- 前端对接顺序：GET 当前 JSON → 内存按 id 去重 / upsert → POST **整份对象**作为 `content` 覆盖回写；必须带全顶层字段（`repo` / `branch` / `source` / 元数据等）与完整数组，`requirements.json` 与 `manual_increments.json` 同此模式。
 
 ## 6. 新增项目 / 新增增量记录规范
 

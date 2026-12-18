@@ -315,9 +315,10 @@ const BRANCH = 'main';
 const BASE_COMMIT = 'd36639aaf64c6c33d75c9ac4a68303cbc1f421f';
 const STORE_KEY = 'ria-records-v2';
 
-/* 服务端 JSON 增量写入通道：/mcp/json（同域，免 token）。
+/* 服务端 JSON 写入通道：/mcp/json（同域，免 token）。
    契约：POST { project_name, path(项目内 .json 相对路径), content(JSON 字符串) }；
-   双方均为对象时按字段增量合并，落盘为缩进规范 JSON。 */
+   覆盖语义：文件不存在则创建，已存在则整文件替换为提交的 JSON（不做字段合并）；
+   写入前必须先 GET 现有内容、在内存补齐完整对象再整份回写；落盘为缩进规范 JSON。 */
 const PROJECT_NAME = 'requirement-increment-analysis';
 const MCP_JSON_ENDPOINT = '/mcp/json';
 const DATA_MANUAL = 'data/manual_increments.json';
@@ -564,13 +565,14 @@ async function registerItem(){
   const btn=$('btn-add');
   btn.disabled=true; btn.textContent='写入中…';
   try{
-    // 1) 拉取服务端当前手动增量清单，按 id 合并追加
-    const manual = await loadServerManual();
+    // 1) GET 全量手动增量文档（覆盖写入必须带全顶层字段，读不到则中止，避免覆盖丢数据）
+    const manualDoc = await fetchJson(dataUrl('manual_increments.json'));
+    const manual = Array.isArray(manualDoc.records)?manualDoc.records:[];
     const idx = manual.findIndex(x=>x.id===id);
     const record = {...item, source:'manual'};
     if(idx>=0) manual[idx]=record; else manual.push(record);
-    // 2) 增量写回 data/manual_increments.json
-    await writeJson(DATA_MANUAL, { repo:REPO, branch:BRANCH, source:'manual', records:manual });
+    // 2) 整文件覆盖写回 data/manual_increments.json：保留原有顶层元数据，仅替换 records
+    await writeJson(DATA_MANUAL, { ...manualDoc, records:manual });
     // 3) 同步全量需求清单 data/requirements.json（按 id 去重 upsert）
     await upsertRequirement(record);
     // 4) 刷新内存基线并清理同 id 本地草稿
@@ -592,24 +594,18 @@ async function registerItem(){
   }
 }
 
-async function loadServerManual(){
-  try{ const d=await fetchJson(dataUrl('manual_increments.json')); return Array.isArray(d.records)?d.records:[]; }
-  catch(e){ return MANUAL.map(x=>({...x})); }
-}
-
 async function upsertRequirement(rec){
-  let reqs=[]; const base={ repo:REPO, branch:BRANCH };
-  try{
-    const d=await fetchJson(dataUrl('requirements.json'));
-    reqs=Array.isArray(d.requirements)?d.requirements:[];
-    Object.assign(base,d);
-  }catch(e){}
+  // 覆盖写入前必须先 GET 全量清单；读不到则中止，避免用局部数据覆盖服务端
+  let reqDoc;
+  try{ reqDoc = await fetchJson(dataUrl('requirements.json')); }
+  catch(e){ throw new Error('无法读取全量需求清单，已中止写入'); }
+  const reqs = Array.isArray(reqDoc.requirements)?reqDoc.requirements:[];
   const entry={ id:rec.id, projectKey:rec.projectKey, rawReq:rec.rawReq, changeType:rec.changeType,
     status:rec.status, priority:rec.priority, source:'manual', versionTag:rec.versionTag||'',
     owner:rec.owner||'', createdAt:rec.createdAt||'' };
   const i=reqs.findIndex(x=>x.id===rec.id);
   if(i>=0) reqs[i]=entry; else reqs.push(entry);
-  await writeJson(DATA_REQ, {...base, requirements:reqs, generatedAt:new Date().toISOString()});
+  await writeJson(DATA_REQ, { ...reqDoc, requirements:reqs, generatedAt:new Date().toISOString() });
 }
 
 function buildExport(){

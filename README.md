@@ -65,12 +65,12 @@ requirement-increment-analysis/
 ### 需求与增量数据文件
 
 - **`data/requirements.json`（全量需求）**：聚合种子与手动增量，每条含需求描述、类型 `changeType`、完成状态 `status`、优先级、来源 `source`（`seed` / `manual` / `draft`）。
-- **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；提交时先拉取服务端当前清单、按 id 合并追加，再经 `/mcp/json` 增量写回；写入失败时降级为浏览器本地草稿。
+- **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；提交时先 GET 当前清单，内存按 id 去重追加，再经 `/mcp/json` 整文件覆盖写回；写入失败时降级为浏览器本地草稿。
 - 发布时整包上传，两份 JSON 随仓库进入最新版本；本地清单查不到目标需求时，先发布一版触发服务器 → GitHub 推送，再拉取核对，避免把服务器已有内容误判为缺失。
 
 ## 更新方式
 
-1. **页面内登记**：表单填写后，前端先 GET 当前 `data/manual_increments.json`，追加 / 按 id 合并条目，再 POST `/mcp/json` 写回；同时按 id upsert 全量清单 `data/requirements.json`。
+1. **页面内登记**：表单填写后，前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加，再 POST `/mcp/json` 整文件覆盖写回（不做字段合并）；同时按 id upsert 全量清单 `data/requirements.json`。
 2. **降级兜底**：接口不可用或写入报错时，条目暂存浏览器 localStorage 草稿，可导出 JSON / Markdown 存档，也可清空草稿。
 3. **重新打包发布**：经 MCP 覆盖发布；服务端已写入的条目在下次整包发布前应先拉取核对，避免被仓库旧清单覆盖。
 
@@ -86,7 +86,8 @@ requirement-increment-analysis/
 - **`/mcp/json`（REST 写接口，同域免 token）**：`POST /mcp/json`
   - 请求体：`{ "project_name": "<项目名>", "path": "data/xxx.json", "content": "<JSON 字符串>" }`
   - `path` 为项目内 `.json` 相对路径，禁止 `..` 与 `.git`；`content` 是 JSON 序列化后的字符串（不是对象）。
-  - 行为：文件不存在则创建并补齐目录；双方均为对象时按字段增量合并；写入前校验 JSON，落盘为缩进规范格式。
+  - 行为：文件不存在则创建并补齐目录；已存在则**整文件覆盖替换**为本次提交的 JSON（不做字段合并）；写入前校验 JSON，落盘为缩进规范格式。
+  - 覆盖语义下，提交前必须先 GET 现有内容，补齐全部顶层字段（含元数据）与完整数组后整份回写；只提交部分字段会导致旧字段被清除。
   - 返回：`{ "code": 0, "message": "ok", "data": { project_name, path, created, content } }`；参数不合法返回 `422`。
 
 ### 本地打包
