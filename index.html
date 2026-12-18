@@ -117,10 +117,18 @@
   .baseline-table{width:100%;border-collapse:collapse;font-size:14px}
   .baseline-table th,.baseline-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
   .baseline-table th{color:var(--muted);font-weight:500;font-size:13px}
-  .src-panel{margin-bottom:18px}
+  .src-bar{margin-bottom:14px;display:flex;justify-content:flex-end}
+  .src-info-btn{font-size:13px;padding:8px 14px}
   .src-table td{font-size:13px;vertical-align:top}
   .src-table td:first-child{white-space:nowrap}
-  .src-note{color:var(--muted);font-size:13px;margin-top:10px}
+  .src-note{color:var(--muted);font-size:13px;margin-top:12px}
+  .modal-mask{position:fixed;inset:0;background:rgba(6,12,18,.66);display:flex;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .modal-mask[hidden]{display:none}
+  .modal-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:920px;width:100%;max-height:82vh;overflow:auto;padding:24px}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+  .modal-head h3{font-size:16px}
+  .modal-close{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px;line-height:1;flex:none}
+  .modal-close:hover{border-color:var(--accent)}
   .kv{display:grid;grid-template-columns:160px 1fr;gap:10px;padding:8px 0}
   .kv .k{color:var(--muted);font-size:13px}
   .about p{margin:10px 0;color:var(--muted)}
@@ -187,38 +195,8 @@
 
   <!-- ===== 登记增量 ===== -->
   <section class="view" id="view-register">
-    <div class="panel src-panel">
-      <h3>数据来源与存储（两份需求 JSON 职责划分）</h3>
-      <table class="baseline-table src-table">
-        <thead><tr><th>数据文件</th><th>数据源</th><th>写入方式</th><th>收录内容</th></tr></thead>
-        <tbody>
-          <tr>
-            <td><code>data/requirements.json</code></td>
-            <td>种子 / 正式基线需求（内联 <code>SEED</code>，由助手在基线中沉淀）</td>
-            <td>只读镜像，随整包发布；<b>表单不写入</b></td>
-            <td>全量需求清单：需求描述、类型、完成状态、优先级、来源；<b>不收录表单登记的手动增量</b>。</td>
-          </tr>
-          <tr>
-            <td><code>data/manual_increments.json</code></td>
-            <td>页面「登记增量」表单录入（<code>MANUAL</code>）</td>
-            <td>提交时经 <code>/mcp/json</code> 整文件覆盖写入；失败降级浏览器本地草稿</td>
-            <td>手动增量完整记录：原始需求 → 改造前基线 → 改造后理解。</td>
-          </tr>
-          <tr>
-            <td><code>data/records.json</code></td>
-            <td>种子增量记录（<code>SEED</code>）镜像</td>
-            <td>随整包发布</td>
-            <td>与内联 <code>SEED</code> 逐条对齐。</td>
-          </tr>
-          <tr>
-            <td><code>data/projects.json</code></td>
-            <td>项目元数据（<code>PROJECTS</code>）镜像</td>
-            <td>随整包发布</td>
-            <td>与内联 <code>PROJECTS</code> 逐条对齐。</td>
-          </tr>
-        </tbody>
-      </table>
-      <p class="src-note">「增量清单」视图聚合种子、手动增量与本地草稿，仅用于浏览；正式落盘数据源以上表为准。</p>
+    <div class="src-bar">
+      <button class="btn ghost src-info-btn" id="btn-src-info" type="button" title="查看两份需求 JSON 的数据源与存储划分">ⓘ 数据来源与存储</button>
     </div>
     <form class="increment" id="increment-form" onsubmit="return false">
       <div class="form-field">
@@ -326,6 +304,46 @@
   </section>
 
 </main>
+
+<!-- ===== 数据来源弹窗 ===== -->
+<div class="modal-mask" id="src-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="src-modal-title">
+    <div class="modal-head">
+      <h3 id="src-modal-title">数据来源与存储（两份需求 JSON 职责划分）</h3>
+      <button class="modal-close" id="src-modal-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <table class="baseline-table src-table">
+      <thead><tr><th>数据文件</th><th>数据源</th><th>写入方式</th><th>收录内容</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>data/requirements.json</code></td>
+          <td>种子 / 正式基线需求（内联 <code>SEED</code>，由助手在基线中沉淀）</td>
+          <td>只读镜像，随整包发布；<b>表单不写入</b></td>
+          <td>全量需求清单：需求描述、类型、完成状态、优先级、来源；<b>不收录表单登记的手动增量</b>。</td>
+        </tr>
+        <tr>
+          <td><code>data/manual_increments.json</code></td>
+          <td>页面「登记增量」表单录入（<code>MANUAL</code>）</td>
+          <td>提交时经 <code>/mcp/json</code> 整文件覆盖写入；失败降级浏览器本地草稿</td>
+          <td>手动增量完整记录：原始需求 → 改造前基线 → 改造后理解。</td>
+        </tr>
+        <tr>
+          <td><code>data/records.json</code></td>
+          <td>种子增量记录（<code>SEED</code>）镜像</td>
+          <td>随整包发布</td>
+          <td>与内联 <code>SEED</code> 逐条对齐。</td>
+        </tr>
+        <tr>
+          <td><code>data/projects.json</code></td>
+          <td>项目元数据（<code>PROJECTS</code>）镜像</td>
+          <td>随整包发布</td>
+          <td>与内联 <code>PROJECTS</code> 逐条对齐。</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="src-note">「增量清单」视图聚合种子、手动增量与本地草稿，仅用于浏览；正式落盘数据源以上表为准。</p>
+  </div>
+</div>
 
 <footer class="site-footer">
   <div class="wrap">
@@ -702,9 +720,19 @@ function bindTabs(){
 }
 function bindFilters(){ ['search','f-project','f-type','f-status'].forEach(id=>{ $(id).addEventListener('input',renderList); $(id).addEventListener('change',renderList); }); }
 
+function bindSrcModal(){
+  const mask=$('src-modal');
+  const open=()=>{ mask.hidden=false; };
+  const close=()=>{ mask.hidden=true; };
+  $('btn-src-info').addEventListener('click',open);
+  $('src-modal-close').addEventListener('click',close);
+  mask.addEventListener('click',e=>{ if(e.target===mask) close(); });
+  document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !mask.hidden) close(); });
+}
+
 (function init(){
   initFilters(allRecords());
-  bindTabs(); bindFilters();
+  bindTabs(); bindFilters(); bindSrcModal();
   $('btn-add').addEventListener('click',registerItem);
   $('btn-export-json').addEventListener('click',exportJson);
   $('btn-export-md').addEventListener('click',exportMarkdown);
