@@ -8,11 +8,13 @@
 
 > 每次分析 / 改造前，先校验远端基线并按缓存策略决定是否拉取，不依赖旧缓存。
 
-1. **校验基线**：调用 `list_github_commit_log` 取远端 `main` HEAD，与 `data/cache_meta.json` 的 `cachedCommit` 比对；无缓存或不一致才调用 `pull_github_archive` 拉取最新代码，拉取成功后回写缓存元数据。
-2. **登记原始需求**：在「登记增量」表单中逐字保留收到的原始描述，不改写；后续理解与改造均以此为准。
-3. **改造原型 / 需求**：在对应项目原型上改造，记录影响文件。
-4. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
-5. **发布**：调用 MCP `deploy_static_project` 覆盖发布；每条增量绑定 `baseCommit` 支持回溯。
+1. **拉取已发布增量**：开工前先调 MCP `read_published_json` 读取已发布的 `data/manual_increments.json`，同步到本地文件，避免基于旧本地清单工作。
+2. **校验基线**：调用 `list_github_commit_log` 取远端 `main` HEAD，与 `data/cache_meta.json` 的 `cachedCommit` 比对；无缓存或不一致才调用 `pull_github_archive` 拉取最新代码，拉取成功后回写缓存元数据。
+3. **登记原始需求**：在「登记增量」表单中逐字保留收到的原始描述，不改写；后续理解与改造均以此为准。
+4. **改造原型 / 需求**：在对应项目原型上改造，记录影响文件。
+5. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
+6. **发布前复核对齐**：再次 `read_published_json` 拉取已发布手动增量覆盖本地，按 `id` 对齐对应需求的完成状态（`status`）等字段，再打包发布。
+7. **发布**：调用 MCP `deploy_static_project` 覆盖发布；每条增量绑定 `baseCommit` 支持回溯。
 
 > 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）1 个项目、1 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
 
@@ -80,6 +82,8 @@ requirement-increment-analysis/
 - MCP 服务 `model-site-monitor`：`http://8.145.62.249:9410/mcp`
   - `list_github_commit_log`：查询 `main` 提交记录，比对本地 / 远端 HEAD
   - `pull_github_archive`：按仓库名拉取 `main` 分支最新代码与提交号
+  - `read_published_json`：读取已发布项目中的 JSON 文件（开工前 / 发布前拉取 `data/manual_increments.json` 同步本地）
+  - `write_published_json`：覆盖写入已发布项目中的 JSON 文件（等价下方 REST `/mcp/json`）
   - `deploy_static_project`：上传 zip，按项目目录名判断新增 / 更新覆盖
   - 项目名：`requirement-increment-analysis`
   - 对外入口：`http://8.145.62.249:9410/p/requirement-increment-analysis/`

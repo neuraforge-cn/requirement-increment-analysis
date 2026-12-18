@@ -107,6 +107,11 @@ requirement-increment-analysis/
 ### 步骤 0 · 读取现状
 读 `AGENT.md`、`README.md`、`index.html` 的 `PROJECTS` / `SEED`、`data/*.json`，确认已有项目、记录与当前基线提交号。
 
+### 步骤 0.5 · 开工前拉取已发布增量（必做，避免基于旧本地清单工作）
+1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。
+2. 将返回的 `content` 原样写回本地 `data/manual_increments.json`（规范缩进）；服务端可能存在表单已登记、但尚未随整包进入 GitHub 的条目，不能只看本地文件判定缺失。
+3. 按 `id` 比对本地内联 `MANUAL` 与镜像：服务端新增条目补入；已存在条目先记录其 `status`（完成状态）等可变字段，供后续对齐。`rawReq` 原始需求不被覆盖改写。
+
 ### 步骤 1 · 基线校验（拉取前必做，避免依赖旧缓存）
 1. 读取 `data/cache_meta.json` 的 `cachedCommit`（无缓存视为空）。
 2. 调 MCP `list_github_commit_log`，入参 `project_name`、`local_commit = cachedCommit`（无缓存传空串）。
@@ -147,6 +152,12 @@ requirement-increment-analysis/
 - 核对表单控件、事件绑定与视图引用完整，无失效 id / 函数残留。
 - 核对种子数据与镜像一致；编号连续；枚举值合法。
 
+### 步骤 7.5 · 发布前复核已发布增量并对齐完成状态（打包前必做）
+1. 再次调 `read_published_json`（`data/manual_increments.json`），以服务端已发布内容为准，覆盖写回本地 `data/manual_increments.json`，避免整包发布用旧本地清单冲掉服务端已登记条目。
+2. **对齐对应需求的完成状态**：以 `id` 为主键逐条匹配本地 `MANUAL` / 镜像，把服务端记录的 `status`（`pending` / `in-progress` / `review` / `completed`）同步到本地对应需求；一并同步 `afterSummary`、`versionTag`、`owner`、`note` 等服务端已改字段。`rawReq` 保持原文不改写。
+3. 核对：手动增量只落在 `data/manual_increments.json`；`data/requirements.json` 仍仅对齐 `SEED` 种子基线，不混入手动增量 / 草稿。
+4. 完成上述对齐后再进入打包发布；未对齐前不要打包，防止本地旧状态覆盖服务端最新状态。
+
 ### 步骤 8 · 打包并通过 MCP 发布
 - 打包静态站点（见第 8 节），zip 内为站点根目录内容。
 - 调 `deploy_static_project` 覆盖发布；**不执行 `git push`**。
@@ -166,6 +177,8 @@ requirement-increment-analysis/
 | `list_github_commit_log` | `project_name`, `limit`, `local_commit` | `head`（远端 HEAD sha）、`matched`（本地是否一致）、`commits[]`（`sha`/`message`/`author`/`committed_at`） |
 | `pull_github_archive` | `project_name` | `commit`、`file_count`、`archive_bytes`、`archive_base64`（zip，不含 `.git`，只拉 `main`） |
 | `deploy_static_project` | `project_name`, `archive_base64`, `description`, `note` | `action`（`new`/`update`）、`public_url`、`root_path`、`entries[]` |
+| `read_published_json` | `project_name`, `path` | `project_name`、`path`、`content`（解析后的 JSON 对象）；文件不存在 / 非 JSON / 不规范时抛 `ValueError`。用于开工前与发布前拉取已发布的 `data/manual_increments.json` |
+| `write_published_json` | `project_name`, `path`, `content`（JSON 字符串） | 是否新建 `created`、写入后的规范 JSON；路径非法 / JSON 不规范抛 `ValueError`。仅支持 JSON 文件，对应 REST `/mcp/json` |
 | `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node/Go 工程用；纯静态站点不用 |
 | `list_static_services` | 无 | 已发布静态服务列表 |
 
@@ -177,7 +190,7 @@ requirement-increment-analysis/
 
 ### 5.1 REST 写接口 `/mcp/json`
 
-- 方法 / 路径：`POST /mcp/json`，同域调用，**不携带 token**（浏览器可直连）。
+- 方法 / 路径：`POST /mcp/json`，同域调用，**不携带 token**（浏览器可直连）；等价于 MCP 工具 `write_published_json`，Agent 侧优先走 MCP 工具调用。
 - 请求体（JSON）：
 
 ```json
@@ -247,8 +260,10 @@ zip -r requirement-increment-analysis.zip \
 ## 9. 自检与线上复核清单
 
 - [ ] 已读 `AGENT.md` / `README.md` / 现有种子数据，了解现状与基线
+- [ ] 开工前已 `read_published_json` 拉取已发布 `data/manual_increments.json` 并同步本地
 - [ ] 已 `list_github_commit_log` 比对缓存；不一致才拉取，拉取后核对文件
 - [ ] `rawReq` 为逐字原文，未改写
+- [ ] 发布前已再次 `read_published_json` 复核，并按 `id` 对齐对应需求完成状态（`status`）
 - [ ] `PROJECTS` / `SEED` / `MANUAL` 与 `data/projects.json` / `data/records.json` / `data/manual_increments.json` 逐条一致
 - [ ] `data/requirements.json` 仅对齐 `SEED` 种子基线（类型、状态、来源齐全），**不含手动增量 / 草稿**
 - [ ] 枚举值合法（类型 / 状态 / 优先级），编号连续
