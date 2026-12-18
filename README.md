@@ -28,9 +28,11 @@
 requirement-increment-analysis/
 ├── index.html                       # 管理台唯一入口（HTML + 内联 CSS/JS，单文件自包含）
 ├── data/
-│   ├── projects.json                # 项目元数据（空基线为 []）
-│   ├── records.json                 # 全部增量记录（空基线为 []）
+│   ├── projects.json                # 项目元数据
+│   ├── records.json                 # 全部增量记录
 │   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
+├── projects/
+│   └── logo-generator/index.html     # Logo 自动生成软件原型
 ├── README.md
 └── .mcp-publish.json                # MCP 发布元数据（服务回写）
 ```
@@ -74,7 +76,7 @@ requirement-increment-analysis/
 
 ```bash
 cd requirement-increment-analysis
-zip -r requirement-increment-analysis.zip index.html README.md data .mcp-publish.json
+zip -r requirement-increment-analysis.zip index.html README.md data projects .mcp-publish.json
 ```
 
 将 zip 的 Base64 传入 `deploy_static_project` 的 `archive_base64`，`project_name` 填 `requirement-increment-analysis`。

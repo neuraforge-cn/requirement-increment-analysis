@@ -1,5 +1,17 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "main",
-  "projects": []
+  "projects": [
+    {
+      "key": "logo-generator",
+      "name": "Logo 自动生成软件",
+      "category": "品牌设计",
+      "owner": "产品组",
+      "status": "active",
+      "desc": "输入品牌名与关键词，规则化生成多套候选 Logo，支持深浅背景预览与 SVG 下载的原型。",
+      "prototype": "projects/logo-generator/index.html",
+      "baselineCommit": "d36639aaf64c6c33d75c9ac4a68303cbc1f421f",
+      "updatedAt": "2026-12-19"
+    }
+  ]
 }

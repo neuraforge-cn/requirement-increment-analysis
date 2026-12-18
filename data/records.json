@@ -1,5 +1,32 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "main",
-  "records": []
+  "records": [
+    {
+      "id": "INC-001",
+      "projectKey": "logo-generator",
+      "rawReq": "我有一个需求，做一个logo自动生成的软件，请帮我分析需求，并生成原型",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.1",
+      "owner": "产品组",
+      "createdAt": "2026-12-19",
+      "beforeSummary": "空基线：管理台无预置项目与增量记录。",
+      "afterSummary": "目标：输入品牌名 / 关键词，自动生成多套可预览、可下载的 Logo 方案。MVP 功能：品牌名称与关键词输入；风格选择（字母标 / 徽章标 / 几何标 / 文字标 / 混合）；配色方案；一次生成 6 个候选；深浅背景预览；单个 SVG 下载。边界：原型为前端静态规则化 SVG 组合，不接后端、不调外部生成模型；后续可扩展参考图上传、AI 生图、PNG / 多格式导出与品牌手册。",
+      "impact": "新增项目原型页 projects/logo-generator/index.html；管理台登记项目与增量记录。",
+      "affectedFiles": [
+        "projects/logo-generator/index.html",
+        "index.html",
+        "data/projects.json",
+        "data/records.json"
+      ],
+      "note": "需求分析与原型交付",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "main",
+        "baseCommit": "d36639aaf64c6c33d75c9ac4a68303cbc1f421f"
+      }
+    }
+  ]
 }
