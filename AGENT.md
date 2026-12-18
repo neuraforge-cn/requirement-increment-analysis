@@ -1,0 +1,240 @@
+# AGENT.md — 新接手 Agent 标准化作业流程
+
+> 本文档面向**新接手本仓库的 Agent**：当本工程的 GitHub 代码被交给另一个 Agent，希望它复现同样的「需求增量更新与分析 → 原型改造 → 发布上线」目的时，严格按本文档执行。
+>
+> 新 Agent 开工第一步：读本文件 → `README.md` → `index.html` 内联的 `PROJECTS` / `SEED` 种子数据，先弄清已有项目、已有增量记录和当前基线，再动手改代码。
+
+---
+
+## 1. 目标与产物
+
+- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；每次对话中产生需求增量时，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。
+- **站点产物**：纯静态站点，入口 `index.html`（HTML + 内联 CSS/JS，单文件自包含，无后端、无构建工具）。
+- **交付方式**：代码**不推送到 GitHub**；改动产物打包后经 MCP 服务 `model-site-monitor` 覆盖发布为静态站点。
+
+## 2. 接入信息（环境常量）
+
+| 项 | 值 / 说明 |
+| --- | --- |
+| 仓库 | `neuraforge-cn/requirement-increment-analysis` |
+| 分支 | `main`（MCP 拉取只取 `main`） |
+| MCP 项目名（`project_name`） | `requirement-increment-analysis` |
+| MCP 端点 | `http://8.145.62.249:9410/mcp` |
+| 对外入口 | `http://8.145.62.249:9410/p/requirement-increment-analysis/` |
+| 服务端根目录 | `/www/wwwroot/projects/requirement-increment-analysis` |
+| 原型访问前缀 | `http://8.145.62.249:9410/p/requirement-increment-analysis/projects/<key>/` |
+
+**凭证约定（红线）**
+
+- MCP 请求头：`Authorization: Bearer <token>`；GitHub 访问使用 Personal Access Token。**凭证由调用方在 Agent 配置 / 环境变量中提供，禁止写入仓库文件、禁止提交到 git、禁止出现在日志与回复里。**
+- 仓库为私有；如拉取或校验 403 / 401，先核对凭证与仓库名，不要在代码里补密钥。
+
+## 3. 仓库结构与数据模型
+
+```
+requirement-increment-analysis/
+├── index.html                       # 管理台唯一入口（内联 CSS/JS，种子数据在此文件内）
+├── README.md                        # 项目说明
+├── AGENT.md                         # 本文件：新 Agent 作业流程
+├── .mcp-publish.json                # MCP 发布元数据（服务端回写，勿手改业务字段）
+├── .gitignore
+├── data/
+│   ├── projects.json                # 项目元数据镜像（与 index.html 的 PROJECTS 保持一致）
+│   ├── records.json                 # 增量记录镜像（与 index.html 的 SEED 保持一致）
+│   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
+└── projects/
+    └── <project-key>/index.html    # 各项目独立原型页
+```
+
+### 3.1 项目对象（`index.html` 的 `PROJECTS`，镜像到 `data/projects.json`）
+
+| 字段 | 说明 |
+| --- | --- |
+| `key` | 项目唯一标识，短横线命名（kebab-case），同时作为 `projects/<key>/` 目录名 |
+| `name` | 项目显示名 |
+| `category` | 分类标签（如「品牌设计」） |
+| `owner` | 负责人 / 团队 |
+| `status` | `active` 等 |
+| `desc` | 一句话简介 |
+| `prototype` | 原型相对路径，形如 `projects/<key>/index.html` |
+| `baselineCommit` | 该项目当前分析所依据的基线提交号 |
+| `updatedAt` | 最近更新日期 `YYYY-MM-DD` |
+
+### 3.2 增量记录（`index.html` 的 `SEED`，镜像到 `data/records.json`）
+
+| 字段 | 说明 |
+| --- | --- |
+| `id` | 增量编号，顺序递增，形如 `INC-001` |
+| `projectKey` | 归属项目 `key`，必须对应 `PROJECTS` 中已有项 |
+| `rawReq` | **原始需求原文，逐字保留，不改写、不润色、不缩写** |
+| `changeType` | 增量类型（见 3.3） |
+| `status` | 状态（见 3.3） |
+| `priority` | 优先级：`P0` / `P1` / `P2` |
+| `versionTag` | 版本标签，如 `v0.1` |
+| `owner` | 负责人 / 团队 |
+| `createdAt` | 记录日期 `YYYY-MM-DD` |
+| `beforeSummary` | 改造前基线快照：基于最新 `main` 的原型 / 需求现状；新增项可写空基线说明 |
+| `afterSummary` | 改造后全面理解：目标、边界、落地方案、与基线差异、影响范围 |
+| `impact` | 影响面与风险研判 |
+| `affectedFiles` | 本次改动的文件相对路径列表 |
+| `note` | 备注 / 来源 |
+| `githubRef` | `{ repo, branch, baseCommit }`，记录分析所依据的代码版本 |
+
+### 3.3 枚举字典（与 `index.html` 内 `TYPE_META` / `STATUS_META` 一致）
+
+- **`changeType`**：`add` 新增 · `modify` 变更 · `delete` 删除/下线 · `refine` 优化/细化
+- **`status`**：`pending` 待处理 · `in-progress` 改造中 · `review` 待评审 · `completed` 已完成
+- **`priority`**：`P0` 最高 · `P1` · `P2`
+
+> 镜像一致性要求：`data/projects.json`、`data/records.json` 必须与 `index.html` 内联的 `PROJECTS`、`SEED` 逐条一致；改完种子数据后必须同步两个镜像文件。
+
+## 4. 标准工作闭环（每次任务按序执行）
+
+### 步骤 0 · 读取现状
+读 `AGENT.md`、`README.md`、`index.html` 的 `PROJECTS` / `SEED`、`data/*.json`，确认已有项目、记录与当前基线提交号。
+
+### 步骤 1 · 基线校验（拉取前必做，避免依赖旧缓存）
+1. 读取 `data/cache_meta.json` 的 `cachedCommit`（无缓存视为空）。
+2. 调 MCP `list_github_commit_log`，入参 `project_name`、`local_commit = cachedCommit`（无缓存传空串）。
+3. 按返回决策：
+
+| 判定 | 动作 |
+| --- | --- |
+| 无 `cachedCommit` / 无缓存 | 直接 `pull_github_archive` 拉取 |
+| `matched = true`，且本地工作目录已是最新 | **不拉取**，直接基于本地基线工作 |
+| `matched = false`，远端 `head` 与本地不一致 | 调 `pull_github_archive` 拉取最新归档，解压到工作区，**逐文件核对**：数据文件 / 原型与远端一致后，再在其上叠加本次改动 |
+
+4. 拉取成功后回写 `data/cache_meta.json`：`cachedCommit = 远端 head`、`cacheUpdatedAt` 为当前时间（带 +08:00 时区）。
+
+### 步骤 2 · 在对话中沉淀原始需求
+- 增量需求**只在对话过程中产生**，站点页面不提供登记表单、不做浏览器 `localStorage` 留存。
+- 逐字记录用户原始说法到 `rawReq`；后续理解与改造均以此为准。
+
+### 步骤 3 · 写改造前基线
+基于最新基线，在 `beforeSummary` 记录改造前原型 / 需求现状快照（新增项目可写空基线说明）。
+
+### 步骤 4 · 改造原型 / 需求
+- **新项目**：新建 `projects/<key>/index.html`，在 `PROJECTS` 增加条目。
+- **已有项目**：改造对应原型页与需求描述。
+- 遵循第 7 节代码约束。
+
+### 步骤 5 · 回填改造后全面理解
+在 `afterSummary` 写清：目标、功能边界、落地方案、与基线的差异、影响范围；补全 `impact`、`affectedFiles`、`versionTag`、`owner`、`createdAt`、`githubRef.baseCommit`。
+
+### 步骤 6 · 同步种子数据与镜像
+1. 编辑 `index.html` 的 `PROJECTS` / `SEED`。
+2. 同步 `data/projects.json`、`data/records.json`，逐条对齐。
+3. 如有流程性说明变化，同步更新 `README.md`。
+
+### 步骤 7 · 自检（发布前必过）
+- 语法 / 运行时报错快检：内联 JS 语法、HTML 标签闭合、控制台报错、裂图均需通过；控制台错误为 0。
+- 核对无残留引用：被删除的控件 id、函数、`localStorage`、已下线视图在代码中不再出现。
+- 核对种子数据与镜像一致；编号连续；枚举值合法。
+
+### 步骤 8 · 打包并通过 MCP 发布
+- 打包静态站点（见第 8 节），zip 内为站点根目录内容。
+- 调 `deploy_static_project` 覆盖发布；**不执行 `git push`**。
+
+### 步骤 9 · 线上复核并回写缓存
+- 复核入口、`data/*.json`、各原型页返回 200；线上 `index.html` 已包含本次变更（关键标记存在 / 已移除）。
+- 确认 `data/cache_meta.json` 的 `cachedCommit` 与本次所依据的远端基线一致。
+
+## 5. MCP 工具契约
+
+服务按 MCP JSON-RPC 2.0 交互；调用前先 `initialize`，再发 `notifications/initialized`，然后 `tools/call`。响应可能是纯 JSON，也可能是 SSE（`data: {...}` 行），解析时两种都要兼容。
+
+> 网络：本环境需直连服务地址，**不要走代理**；直连 socket 成功，经代理 / curl 可能出现空响应。
+
+| 工具 | 入参 | 返回要点 |
+| --- | --- | --- |
+| `list_github_commit_log` | `project_name`, `limit`, `local_commit` | `head`（远端 HEAD sha）、`matched`（本地是否一致）、`commits[]`（`sha`/`message`/`author`/`committed_at`） |
+| `pull_github_archive` | `project_name` | `commit`、`file_count`、`archive_bytes`、`archive_base64`（zip，不含 `.git`，只拉 `main`） |
+| `deploy_static_project` | `project_name`, `archive_base64`, `description`, `note` | `action`（`new`/`update`）、`public_url`、`root_path`、`entries[]` |
+| `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node/Go 工程用；纯静态站点不用 |
+| `list_static_services` | 无 | 已发布静态服务列表 |
+
+**发布入参说明**
+
+- `project_name`：固定 `requirement-increment-analysis`，服务端按目录名判断新增 / 覆盖。
+- `archive_base64`：站点 zip 的 Base64 字符串。
+- `description`：站点一句话描述；`note`：本次发布说明（变更摘要）。
+
+## 6. 新增项目 / 新增增量记录规范
+
+### 6.1 新增一个项目
+1. 目录：`projects/<key>/index.html`，`<key>` 用 kebab-case，与现有项目不重名。
+2. `PROJECTS` 追加：补齐 3.1 全部字段；`prototype` 指向新原型路径；`baselineCommit` 取当前依据基线。
+3. 原型页可独立运行：内联 CSS/JS，相对路径引用本仓库资源；不依赖外部构建。
+4. 同步 `data/projects.json`。
+
+### 6.2 追加一条增量记录
+1. `id` 顺延（如 `INC-002`）；`projectKey` 指向已有项目。
+2. `rawReq` 逐字原文；`beforeSummary` 写改造前快照；`afterSummary` 写改造后理解。
+3. `affectedFiles` 列出本次真实改动文件；`githubRef.baseCommit` 填本次分析所依据的提交号。
+4. 同步 `data/records.json`。
+5. 若项目为本次新增，先按 6.1 建项目条目，再挂增量记录。
+
+## 7. 代码与原型约束
+
+- **单文件自包含**：一个 `.html` 到手可用；CSS 写 `<style>`、JS 写 `<script>` 内联块，不拆 `.js` / `.css`，不引入构建工具。
+- **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
+- **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
+- **数据内联**：`file://` 下不能依赖 `fetch` 读本地 JSON；固定数据内联进 JS，`data/*.json` 仅作镜像 / 导出存档。
+- **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
+- **不推 GitHub**：按约定只做 MCP 发布，不 `git push`；仓库内不残留密钥、不残留打包 zip / 截图。
+
+## 8. 打包与发布要点
+
+打包目录为站点根目录，排除项：`.git/`、`assets/`（临时素材）、`*.zip`、`*.png`、`.DS_Store`、`__pycache__/`。
+
+```bash
+cd requirement-increment-analysis
+zip -r requirement-increment-analysis.zip \
+  index.html README.md AGENT.md .mcp-publish.json .gitignore \
+  data projects
+```
+
+随后：读取 zip 字节 → Base64 → 调 `deploy_static_project`：
+
+```json
+{
+  "project_name": "requirement-increment-analysis",
+  "archive_base64": "<zip 的 Base64>",
+  "description": "单仓库多项目需求增量更新与分析静态站点（管理台 + 项目原型）",
+  "note": "<本次变更摘要>"
+}
+```
+
+发布返回 `action: update`（覆盖）或 `action: new`（新建），并给出 `public_url` 即视为受理成功。
+
+## 9. 自检与线上复核清单
+
+- [ ] 已读 `AGENT.md` / `README.md` / 现有种子数据，了解现状与基线
+- [ ] 已 `list_github_commit_log` 比对缓存；不一致才拉取，拉取后核对文件
+- [ ] `rawReq` 为逐字原文，未改写
+- [ ] `PROJECTS` / `SEED` 与 `data/projects.json` / `data/records.json` 逐条一致
+- [ ] 枚举值合法（类型 / 状态 / 优先级），编号连续
+- [ ] 页面语法 / 控制台 0 错误，无已下线控件 / 函数残留引用
+- [ ] 打包排除 `.git`、临时素材、zip、截图
+- [ ] 已 `deploy_static_project` 发布，未 `git push`
+- [ ] 线上入口、`data/*.json`、原型页均 200，线上内容含本次变更
+- [ ] `cache_meta.json` 的 `cachedCommit` 已对齐本次远端基线
+
+## 10. 红线与常见问题
+
+- **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
+- **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
+- **禁止**依赖浏览器本地留存作为正式数据；正式记录只来自内联种子数据并同步镜像。
+- **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
+- **拉取返回空 / 无归档**：检查 `project_name` 拼写、仓库是否私有、凭证是否有效；直连端点，不走代理。
+- **数据文件与页面不一致**：以页面内联种子为准，回写 `data/*.json` 镜像后重新发布。
+- **不确定是否该覆盖线上**：本工程约定覆盖发布即生效；除明确要求保留旧版外，改动后自动发布，不再二次确认。
+
+## 附录 · 新 Agent 快速上手（30 秒）
+
+1. 读本文件 + `README.md` + `index.html` 种子数据。
+2. 用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。
+3. 对话中沉淀原始需求 → 写改造前基线 → 改造 `projects/<key>/` 原型 → 回填改造后理解。
+4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
+5. 自检通过后打包 Base64，`deploy_static_project` 覆盖发布；线上复核 200 与变更内容。
+6. 不推 GitHub；不入库密钥；原始需求逐字保留。
