@@ -308,18 +308,11 @@ const STATUS_META = {
 };
 const REPO = 'neuraforge-cn/requirement-increment-analysis';
 const BRANCH = 'main';
-const BASE_COMMIT = '579e519';
+const BASE_COMMIT = 'db47ea494c1b4052873f93493043cef14a51b9f8';
 const STORE_KEY = 'ria-records-v2';
 
 /* ==================== 项目（逻辑条目，单仓库内维护） ==================== */
-const PROJECTS = [
-  { key:'video-platform', name:'视联网监控平台原型', category:'视频监控', owner:'平台组', status:'active',
-    desc:'分支站点接入、实时预览、告警联动、平台级联与权限控制的一体化原型。',
-    prototype:'projects/video-platform/index.html', baselineCommit:BASE_COMMIT, updatedAt:'2026-12-19' },
-  { key:'data-insight', name:'统计分析与报表原型', category:'统计分析', owner:'数据组', status:'active',
-    desc:'按部门 / 站点汇总在线率、告警量与处置时长，地图点位聚合的分析原型。',
-    prototype:'projects/data-insight/index.html', baselineCommit:BASE_COMMIT, updatedAt:'2026-12-19' }
-];
+const PROJECTS = [];
 
 /* ==================== 增量记录（种子数据集） ====================
    rawReq        原始需求原文（不改写）
@@ -327,78 +320,7 @@ const PROJECTS = [
    afterSummary  改造后全面理解
    affectedFiles 本次改动文件
    githubRef     分析所依据的代码版本 */
-const SEED = [
-  { id:'INC-001', projectKey:'video-platform', rawReq:'分支站点设备批量接入与心跳上报',
-    changeType:'add', status:'completed', priority:'P1', versionTag:'v1.0', owner:'接入组', createdAt:'2026-11-20',
-    beforeSummary:'',
-    afterSummary:'支持分支站点 NVR、IPC 通过国标 GB/T28181 批量注册，周期心跳与在线状态巡检；接入网关与设备台账需校验弱网重连与心跳超时阈值。',
-    impact:'影响接入网关与设备台账；注意弱网重连与心跳超时阈值。', affectedFiles:['index.html'], note:'需求评审纪要 #12' },
-  { id:'INC-002', projectKey:'video-platform', rawReq:'实时视频预览主流码 / 子码切换',
-    changeType:'add', status:'completed', priority:'P1', versionTag:'v1.0', owner:'流媒体组', createdAt:'2026-11-20',
-    beforeSummary:'',
-    afterSummary:'预览页支持主流码 / 子码一键切换，子码用于带宽受限场景；关联流媒体转发与播放器，需注意子码流编码兼容性。',
-    impact:'关联流媒体转发与播放器；注意子码流编码兼容性。', affectedFiles:['index.html'], note:'' },
-  { id:'INC-003', projectKey:'video-platform', rawReq:'告警规则与布防时段配置',
-    changeType:'add', status:'completed', priority:'P0', versionTag:'v1.0', owner:'告警组', createdAt:'2026-11-22',
-    beforeSummary:'',
-    afterSummary:'按设备、布防时段配置告警规则，触发后联动弹窗与消息通知；联动通知中心与消息队列，需确认布防节假日例外规则。',
-    impact:'联动通知中心与消息队列；需确认布防节假日例外规则。', affectedFiles:['index.html'], note:'#13' },
-  { id:'INC-004', projectKey:'video-platform', rawReq:'角色权限菜单与数据范围控制',
-    changeType:'add', status:'review', priority:'P1', versionTag:'v1.0', owner:'平台组', createdAt:'2026-11-25',
-    beforeSummary:'',
-    afterSummary:'基于角色分配菜单与设备数据范围，越权访问拦截并留痕；影响登录态与鉴权中间件，需回归多角色交叉访问。',
-    impact:'影响登录态与鉴权中间件；需回归多角色交叉访问。', affectedFiles:['index.html'], note:'' },
-  { id:'INC-005', projectKey:'video-platform', rawReq:'上级平台级联目录订阅',
-    changeType:'modify', status:'review', priority:'P1', versionTag:'v1.1', owner:'级联组', createdAt:'2026-12-05',
-    beforeSummary:'仅支持向上级平台主动推送目录，订阅关系为静态配置。',
-    afterSummary:'改为目录订阅 + 增量同步，上级平台变更后自动拉取新增 / 下线通道；级联接口由全量推送改为增量同步，需评估目录变更频率与同步延迟。',
-    impact:'级联接口由全量推送改为增量同步；需评估目录变更频率与同步延迟。', affectedFiles:['index.html'], note:'#18' },
-  { id:'INC-006', projectKey:'data-insight', rawReq:'历史录像检索条件优化',
-    changeType:'refine', status:'completed', priority:'P2', versionTag:'v1.1', owner:'流媒体组', createdAt:'2026-12-06',
-    beforeSummary:'检索仅支持按时间与设备，结果分页加载较慢。',
-    afterSummary:'增加按告警事件、录像类型过滤，检索结果走索引加速，首屏响应明显改善；复用现有录像存储索引，需确认索引重建窗口。',
-    impact:'复用现有录像存储索引；确认索引重建窗口。', affectedFiles:['index.html'], note:'' },
-  { id:'INC-007', projectKey:'video-platform', rawReq:'告警通知短信通道下线',
-    changeType:'delete', status:'completed', priority:'P2', versionTag:'v1.1', owner:'告警组', createdAt:'2026-12-08',
-    beforeSummary:'告警通知支持短信、站内信、弹窗三种渠道。',
-    afterSummary:'下线短信渠道，统一改为站内信 + 弹窗 + 应用推送，降低通道维护成本；需确认存量短信模板与接收人配置迁移，避免遗漏紧急告警触达。',
-    impact:'需确认存量短信模板与接收人配置迁移；避免遗漏紧急告警触达。', affectedFiles:['index.html'], note:'#21' },
-  { id:'INC-008', projectKey:'video-platform', rawReq:'设备台账批量导入模板调整',
-    changeType:'modify', status:'pending', priority:'P1', versionTag:'v1.1', owner:'接入组', createdAt:'2026-12-10',
-    beforeSummary:'导入模板字段为设备编码、名称、IP、端口、厂商。',
-    afterSummary:'新增所属站点、所属分组、经纬度字段，导入时做必填与格式校验；历史导入文件需按新模板迁移，坐标字段缺失会导致地图落位失败，存在数据治理风险。',
-    impact:'历史导入文件需按新模板迁移；坐标字段缺失会导致地图落位失败，存在数据治理风险。', affectedFiles:['index.html'], note:'#23' },
-  { id:'INC-009', projectKey:'data-insight', rawReq:'统计报表按部门汇总在线率与告警量',
-    changeType:'add', status:'review', priority:'P2', versionTag:'v1.1', owner:'数据组', createdAt:'2026-12-12',
-    beforeSummary:'',
-    afterSummary:'按部门 / 站点汇总设备在线率、告警数量与处置时长，支持导出表格；依赖设备状态与告警明细数据，需核对统计口径与去重规则。',
-    impact:'依赖设备状态与告警明细数据；需核对统计口径与去重规则。', affectedFiles:['index.html'], note:'' },
-  { id:'INC-010', projectKey:'video-platform', rawReq:'预览页卡顿降级策略',
-    changeType:'refine', status:'pending', priority:'P1', versionTag:'v1.2', owner:'流媒体组', createdAt:'2026-12-15',
-    beforeSummary:'弱网下持续重连，画面长时间缓冲，无自动降级。',
-    afterSummary:'连续卡顿超时后自动降为子码流并提示用户，恢复网络后可切回主流码；需补充弱网压测样本，自动降级阈值若过紧可能造成码流频繁切换。',
-    impact:'需补充弱网压测样本；自动降级阈值若过紧可能造成码流频繁切换。', affectedFiles:['index.html'], note:'#27' },
-  { id:'INC-011', projectKey:'video-platform', rawReq:'平台级联上下级联身份鉴权',
-    changeType:'add', status:'pending', priority:'P0', versionTag:'v1.2', owner:'级联组', createdAt:'2026-12-16',
-    beforeSummary:'',
-    afterSummary:'级联对接采用平台身份凭证校验，禁止匿名级联，凭证定期轮换；涉及现有级联对接方联调，凭证轮换需提前通知外部平台。',
-    impact:'涉及现有级联对接方联调；凭证轮换需提前通知外部平台。', affectedFiles:['index.html'], note:'#29' },
-  { id:'INC-012', projectKey:'video-platform', rawReq:'操作审计日志留存周期调整',
-    changeType:'modify', status:'pending', priority:'P2', versionTag:'v1.2', owner:'平台组', createdAt:'2026-12-17',
-    beforeSummary:'审计日志默认留存 90 天，仅记录登录与关键操作。',
-    afterSummary:'留存周期调整为 180 天，覆盖配置变更、权限变更与数据导出行为；存储成本上升，需确认日志检索与归档方案满足合规要求。',
-    impact:'存储成本上升；需确认日志检索与归档方案满足合规要求。', affectedFiles:['index.html'], note:'' },
-  { id:'INC-013', projectKey:'video-platform', rawReq:'老旧告警轮询接口废弃',
-    changeType:'delete', status:'completed', priority:'P2', versionTag:'v1.2', owner:'告警组', createdAt:'2026-12-17',
-    beforeSummary:'客户端定时轮询未确认告警列表。',
-    afterSummary:'废弃轮询接口，统一由推送通道下发未确认告警，减少无效请求；需确认无旧版本客户端仍依赖该轮询接口，避免告警漏提醒。',
-    impact:'需确认无旧版本客户端仍依赖该轮询接口，避免告警漏提醒。', affectedFiles:['index.html'], note:'' },
-  { id:'INC-014', projectKey:'data-insight', rawReq:'地图站点图层与设备点位聚合',
-    changeType:'refine', status:'review', priority:'P2', versionTag:'v1.2', owner:'数据组', createdAt:'2026-12-18',
-    beforeSummary:'地图直接铺开全部设备点位，缩放级别较小时点位拥挤。',
-    afterSummary:'按缩放级别做点位聚合，站点图层与设备点位分层展示，点击聚合下钻；复用设备坐标数据，需校验边缘站点坐标缺失时的聚合表现。',
-    impact:'复用设备坐标数据；需校验边缘站点坐标缺失时的聚合表现。', affectedFiles:['index.html'], note:'' }
-];
+const SEED = [];
 
 /* ==================== 数据读写 ==================== */
 function readLocal(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }catch(e){ return []; } }

@@ -4,13 +4,15 @@
 
 ## 核心工作闭环
 
-> 每次分析 / 改造前，先通过 MCP 拉取 `main` 分支最新代码，不依赖旧缓存。
+> 每次分析 / 改造前，先校验远端基线并按缓存策略决定是否拉取，不依赖旧缓存。
 
-1. **拉取基线**：MCP 工具 `pull_github_archive` 拉取本仓库 `main` 最新代码（不含 `.git`），确认当前原型与需求现状。
+1. **校验基线**：调用 `list_github_commit_log` 取远端 `main` HEAD，与 `data/cache_meta.json` 的 `cachedCommit` 比对；无缓存或不一致才调用 `pull_github_archive` 拉取最新代码，拉取成功后回写缓存元数据。
 2. **登记原始需求**：逐字保留收到的原始描述，不改写；后续理解与改造均以此为准。
 3. **改造原型 / 需求**：在对应项目原型上改造，记录影响文件。
 4. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
-5. **提交与发布**：提交回 `main`，再调用 MCP `deploy_static_project` 覆盖发布；每条增量绑定 `baseCommit` 支持回溯。
+5. **发布**：调用 MCP `deploy_static_project` 覆盖发布；每条增量绑定 `baseCommit` 支持回溯。
+
+> 当前为空基线：`projects.json`、`records.json` 均为空，无预置演示项目与记录；后续新增项目由需求登记产生。
 
 ## 功能
 
@@ -26,11 +28,9 @@
 requirement-increment-analysis/
 ├── index.html                       # 管理台唯一入口（HTML + 内联 CSS/JS，单文件自包含）
 ├── data/
-│   ├── projects.json                # 项目元数据（种子镜像）
-│   └── records.json                # 全部增量记录（种子镜像）
-├── projects/
-│   ├── video-platform/index.html    # 视联网监控平台原型
-│   └── data-insight/index.html      # 统计分析与报表原型
+│   ├── projects.json                # 项目元数据（空基线为 []）
+│   ├── records.json                 # 全部增量记录（空基线为 []）
+│   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 ├── README.md
 └── .mcp-publish.json                # MCP 发布元数据（服务回写）
 ```
@@ -64,6 +64,7 @@ requirement-increment-analysis/
 
 - 源码仓库：<https://github.com/neuraforge-cn/requirement-increment-analysis>（分支 `main`）
 - MCP 服务 `model-site-monitor`：`http://8.145.62.249:9410/mcp`
+  - `list_github_commit_log`：查询 `main` 提交记录，比对本地 / 远端 HEAD
   - `pull_github_archive`：按仓库名拉取 `main` 分支最新代码与提交号
   - `deploy_static_project`：上传 zip，按项目目录名判断新增 / 更新覆盖
   - 项目名：`requirement-increment-analysis`
@@ -73,7 +74,7 @@ requirement-increment-analysis/
 
 ```bash
 cd requirement-increment-analysis
-zip -r requirement-increment-analysis.zip index.html README.md data projects .mcp-publish.json
+zip -r requirement-increment-analysis.zip index.html README.md data .mcp-publish.json
 ```
 
 将 zip 的 Base64 传入 `deploy_static_project` 的 `archive_base64`，`project_name` 填 `requirement-increment-analysis`。
