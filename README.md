@@ -31,7 +31,9 @@ requirement-increment-analysis/
 ├── index.html                       # 管理台唯一入口（HTML + 内联 CSS/JS，单文件自包含）
 ├── data/
 │   ├── projects.json                # 项目元数据
-│   ├── records.json                 # 全部增量记录
+│   ├── records.json                 # 种子增量记录镜像
+│   ├── manual_increments.json       # 手动登记增量文件（表单登记条目）
+│   ├── requirements.json           # 全量需求清单（需求 + 类型 + 完成状态 + 来源）
 │   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 ├── projects/
 │   └── logo-generator/index.html     # Logo 自动生成软件原型
@@ -60,10 +62,17 @@ requirement-increment-analysis/
 | `note` | 备注 / 来源 |
 | `githubRef` | 分析依据的代码版本：`repo` / `branch` / `baseCommit` |
 
+### 需求与增量数据文件
+
+- **`data/requirements.json`（全量需求）**：聚合种子与手动增量，每条含需求描述、类型 `changeType`、完成状态 `status`、优先级、来源 `source`（`seed` / `manual` / `draft`）。
+- **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；登记时先在浏览器形成草稿，发布前升格入库并写入该文件。
+- 发布时整包上传，两份 JSON 随仓库进入最新版本；本地清单查不到目标需求时，先发布一版触发服务器 → GitHub 推送，再拉取核对，避免把服务器已有内容误判为缺失。
+
 ## 更新方式
 
-1. **页面内登记**：「登记增量」表单填写需求描述与改造信息，条目保存在当前浏览器（localStorage），可导出 JSON / Markdown 存档，也可清空本地新增。
-2. **修改种子数据集**：编辑 `index.html` 中的 `PROJECTS`、`SEED` 数组，并同步 `data/*.json`，重新打包发布。
+1. **页面内登记**：「登记增量」表单填写需求描述与改造信息，条目先作为本地草稿保存在当前浏览器（localStorage），可导出 JSON / Markdown 存档，也可清空草稿。
+2. **升格入库**：确认要保留的手动增量，写入 `index.html` 的 `MANUAL`，并同步 `data/manual_increments.json` 与 `data/requirements.json`；种子数据编辑 `SEED` 后同步 `data/records.json`。
+3. **重新打包发布**：经 MCP 覆盖发布，两份 JSON 随整包上传到最新版本。
 
 ## 代码归属与 MCP 发布
 

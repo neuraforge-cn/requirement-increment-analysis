@@ -40,7 +40,9 @@ requirement-increment-analysis/
 ├── .gitignore
 ├── data/
 │   ├── projects.json                # 项目元数据镜像（与 index.html 的 PROJECTS 保持一致）
-│   ├── records.json                 # 增量记录镜像（与 index.html 的 SEED 保持一致）
+│   ├── records.json                 # 种子增量记录镜像（与 index.html 的 SEED 保持一致）
+│   ├── manual_increments.json       # 手动登记增量文件（表单登记条目，已入库部分；见 3.4）
+│   ├── requirements.json            # 全量需求文件（聚合种子 + 手动增量，含类型与完成状态；见 3.4）
 │   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 └── projects/
     └── <project-key>/index.html    # 各项目独立原型页
@@ -88,6 +90,17 @@ requirement-increment-analysis/
 
 > 镜像一致性要求：`data/projects.json`、`data/records.json` 必须与 `index.html` 内联的 `PROJECTS`、`SEED` 逐条一致；改完种子数据后必须同步两个镜像文件。
 
+### 3.4 需求与增量的两份 JSON 文件
+
+| 文件 | 职责 | 来源标记 `source` |
+| --- | --- | --- |
+| `data/requirements.json` | **全量需求清单**：聚合种子与手动增量，每条含需求描述 `rawReq`、类型 `changeType`、完成状态 `status`、优先级、项目、日期 | `seed` / `manual` / `draft` |
+| `data/manual_increments.json` | **手动登记增量**：通过「登记增量」表单产生的增量条目完整记录；已入库部分对应页面内联 `MANUAL`，本地草稿为 `draft` | `manual` / `draft` |
+
+- 页面内联对应物：`SEED`（种子基线）、`MANUAL`（已入库手动增量）、`localStorage`（浏览器本地草稿 `draft`）；`allRecords()` 按 `seed → manual → draft` 合并去重。
+- 来源标记：`seed` 种子基线（已入库）、`manual` 手动增量（已入库）、`draft` 本地草稿（仅浏览器，尚未入库）。
+- 静态站点无后端，浏览器不能直接写回仓库文件；表单登记先落 `localStorage` 草稿，**发布前由助手升格**进 `MANUAL` 与对应 JSON，再随整包上传。
+
 ## 4. 标准工作闭环（每次任务按序执行）
 
 ### 步骤 0 · 读取现状
@@ -105,6 +118,7 @@ requirement-increment-analysis/
 | `matched = false`，远端 `head` 与本地不一致 | 调 `pull_github_archive` 拉取最新归档，解压到工作区，**逐文件核对**：数据文件 / 原型与远端一致后，再在其上叠加本次改动 |
 
 4. 拉取成功后回写 `data/cache_meta.json`：`cachedCommit = 远端 head`、`cacheUpdatedAt` 为当前时间（带 +08:00 时区）。
+5. **本地清单查不到目标需求时先触发推送**：若要实现的需求在本地 `SEED` / `MANUAL` / `requirements.json` / `records.json` 中都不存在，不要直接判定为新需求——该需求可能已在服务器上、但尚未推送到 GitHub。此时先调一次 `deploy_static_project` 发布一版，触发服务器 → GitHub 推送同步，再 `pull_github_archive` 拉取最新核对，确认确实缺失后再新建记录。
 
 ### 步骤 2 · 登记原始需求
 - 增量需求有两种来源：① 页面「登记增量」表单录入，条目保存在当前浏览器 `localStorage`（本地新增，可清空）；② 对话过程中沉淀，由助手写入内联种子数据 `SEED`。
@@ -122,9 +136,10 @@ requirement-increment-analysis/
 在 `afterSummary` 写清：目标、功能边界、落地方案、与基线的差异、影响范围；补全 `impact`、`affectedFiles`、`versionTag`、`owner`、`createdAt`、`githubRef.baseCommit`。
 
 ### 步骤 6 · 同步种子数据与镜像
-1. 编辑 `index.html` 的 `PROJECTS` / `SEED`。
+1. 编辑 `index.html` 的 `PROJECTS` / `SEED` / `MANUAL`。
 2. 同步 `data/projects.json`、`data/records.json`，逐条对齐。
-3. 如有流程性说明变化，同步更新 `README.md`。
+3. 重生成 `data/manual_increments.json`（手动增量：`MANUAL` + 待升格草稿）与 `data/requirements.json`（全量聚合：类型 + 完成状态 + 来源），与页面内联一致。
+4. 如有流程性说明变化，同步更新 `README.md`。
 
 ### 步骤 7 · 自检（发布前必过）
 - 语法 / 运行时报错快检：内联 JS 语法、HTML 标签闭合、控制台报错、裂图均需通过；控制台错误为 0。
@@ -173,7 +188,7 @@ requirement-increment-analysis/
 3. `affectedFiles` 列出本次真实改动文件；`githubRef.baseCommit` 填本次分析所依据的提交号。
 4. 同步 `data/records.json`。
 5. 若项目为本次新增，先按 6.1 建项目条目，再挂增量记录。
-6. 页面表单（「登记增量」）产生的条目只写入浏览器 `localStorage`，不出现在 `SEED` / `data/*.json`；需要沉淀为正式记录时，按 1–5 写入种子数据并同步镜像。
+6. 页面表单（「登记增量」）产生的条目先作为 `draft` 写入浏览器 `localStorage`；升格为正式记录时，写入 `MANUAL` 与 `data/manual_increments.json`，并进入 `data/requirements.json` 全量清单。
 
 ## 7. 代码与原型约束
 
@@ -213,7 +228,8 @@ zip -r requirement-increment-analysis.zip \
 - [ ] 已读 `AGENT.md` / `README.md` / 现有种子数据，了解现状与基线
 - [ ] 已 `list_github_commit_log` 比对缓存；不一致才拉取，拉取后核对文件
 - [ ] `rawReq` 为逐字原文，未改写
-- [ ] `PROJECTS` / `SEED` 与 `data/projects.json` / `data/records.json` 逐条一致
+- [ ] `PROJECTS` / `SEED` / `MANUAL` 与 `data/projects.json` / `data/records.json` / `data/manual_increments.json` 逐条一致
+- [ ] `data/requirements.json` 全量清单与页面 `allRecords()` 一致（类型、状态、来源齐全）
 - [ ] 枚举值合法（类型 / 状态 / 优先级），编号连续
 - [ ] 页面语法 / 控制台 0 错误，无已下线控件 / 函数残留引用
 - [ ] 打包排除 `.git`、临时素材、zip、截图
@@ -225,7 +241,8 @@ zip -r requirement-increment-analysis.zip \
 
 - **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
 - **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
-- **浏览器本地留存仅为临时**：表单录入条目存在 `localStorage`，换浏览器 / 清缓存即失；要成为可回溯的正式基线，须写入内联种子数据并同步 `data/*.json` 镜像。
+- **浏览器本地留存仅为临时**：表单录入条目存在 `localStorage`（`draft`），换浏览器 / 清缓存即失；要成为可回溯的正式基线，须升格进 `MANUAL` / `SEED` 并同步 `data/manual_increments.json`、`data/requirements.json` 镜像。
+- **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
 - **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
 - **拉取返回空 / 无归档**：检查 `project_name` 拼写、仓库是否私有、凭证是否有效；直连端点，不走代理。
 - **数据文件与页面不一致**：以页面内联种子为准，回写 `data/*.json` 镜像后重新发布。

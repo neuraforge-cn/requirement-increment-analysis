@@ -74,6 +74,9 @@
   .badge.s-review{background:rgba(45,212,191,.15);color:var(--accent)}
   .badge.s-completed{background:rgba(52,211,153,.15);color:var(--ok)}
   .badge.p-P0{background:rgba(245,158,11,.15);color:var(--warn)}
+  .badge.src-seed{background:rgba(56,189,248,.15);color:var(--accent-2)}
+  .badge.src-manual{background:rgba(45,212,191,.15);color:var(--accent)}
+  .badge.src-draft{background:rgba(245,158,11,.15);color:var(--warn)}
 
   .filters{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:18px}
   .filters input,.filters select{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:14px}
@@ -311,6 +314,13 @@ const BRANCH = 'main';
 const BASE_COMMIT = 'd36639aaf64c6c33d75c9ac4a68303cbc1f421f';
 const STORE_KEY = 'ria-records-v2';
 
+/* 来源标记：seed=种子基线（已入库），manual=手动增量（已入库镜像），draft=浏览器本地草稿（尚未入库） */
+const SRC_META = {
+  seed:  { label:'种子基线', cls:'src-seed' },
+  manual:{ label:'手动增量', cls:'src-manual' },
+  draft: { label:'本地草稿', cls:'src-draft' }
+};
+
 /* ==================== 项目（逻辑条目，单仓库内维护） ==================== */
 const PROJECTS = [
   { key:'logo-generator', name:'Logo 自动生成软件', category:'品牌设计', owner:'产品组', status:'active',
@@ -336,13 +346,19 @@ const SEED = [
     githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT } }
 ];
 
+/* ==================== 手动增量（镜像 data/manual_increments.json） ====================
+   已通过表单登记并入库的手动增量；与种子数据集同属持久基线。
+   浏览器本地草稿（draft）存于 localStorage，发布前由助手升格进此数组与对应 JSON 文件。 */
+const MANUAL = [];
+
 /* ==================== 数据读写 ==================== */
 function readLocal(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }catch(e){ return []; } }
 function writeLocal(a){ localStorage.setItem(STORE_KEY, JSON.stringify(a)); }
 function allRecords(){
-  const local = readLocal();
-  const map = new Map(SEED.map(x=>[x.id,x]));
-  local.forEach(x=>map.set(x.id,x));
+  const map = new Map();
+  SEED.forEach(x=>map.set(x.id,{...x, source:'seed'}));
+  MANUAL.forEach(x=>map.set(x.id,{...x, source:'manual'}));
+  readLocal().forEach(x=>map.set(x.id,{...x, source:'draft'}));
   return Array.from(map.values()).sort((a,b)=> (b.createdAt+a.id).localeCompare(a.createdAt+a.id));
 }
 function projectByKey(k){ return PROJECTS.find(p=>p.key===k) || { key:k, name:k }; }
@@ -452,7 +468,7 @@ function applyFilters(records){
 }
 
 function recordCard(r){
-  const t=TYPE_META[r.changeType], s=STATUS_META[r.status], p=projectByKey(r.projectKey);
+  const t=TYPE_META[r.changeType], s=STATUS_META[r.status], p=projectByKey(r.projectKey), src=SRC_META[r.source]||SRC_META.seed;
   const before = r.beforeSummary?`<div class="row"><div class="k">改造前基线</div><div>${escapeHtml(r.beforeSummary)}</div></div>`:'<div class="row"><div class="k">改造前基线</div><div>无独立基线（新增项）</div></div>';
   const after = r.afterSummary?`<div class="row"><div class="k">改造后理解</div><div>${escapeHtml(r.afterSummary)}</div></div>`:'';
   const files = (r.affectedFiles&&r.affectedFiles.length)? r.affectedFiles.map(escapeHtml).join('、'):'—';
@@ -462,6 +478,7 @@ function recordCard(r){
       <span class="id">${r.id}</span>
       <span class="title">${escapeHtml(r.rawReq)}</span>
       <span class="badges">
+        <span class="badge ${src.cls}">${src.label}</span>
         <span class="badge t-${r.changeType}">${t.label}</span>
         <span class="badge ${s.cls}">${s.label}</span>
         <span class="badge ${r.priority==='P0'?'p-P0':''}">${r.priority}</span>
@@ -512,6 +529,7 @@ function registerItem(){
     beforeSummary:$('r-before').value.trim(), afterSummary:$('r-after').value.trim(),
     affectedFiles:files, versionTag:$('r-version').value.trim(), owner:$('r-owner').value.trim(),
     note:$('r-note').value.trim(), createdAt:new Date().toISOString().slice(0,10),
+    source:'draft',
     githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT }
   };
   if(!item.rawReq){ alert('请填写原始需求描述'); return; }
@@ -527,6 +545,25 @@ function registerItem(){
 function buildExport(){
   const records = allRecords().map(r=>({...r, githubRef:r.githubRef||{repo:REPO,branch:BRANCH,baseCommit:BASE_COMMIT}}));
   return { repo:REPO, branch:BRANCH, exportedAt:new Date().toISOString(), projects:PROJECTS, records };
+}
+
+/* 手动增量文件（data/manual_increments.json）：已入库 MANUAL + 尚未升格的本地草稿 */
+function buildManualIncrements(){
+  const records = [
+    ...MANUAL.map(r=>({...r, source:'manual'})),
+    ...readLocal().map(r=>({...r, source:'draft'}))
+  ];
+  return { repo:REPO, branch:BRANCH, source:'manual', records };
+}
+
+/* 全量需求文件（data/requirements.json）：聚合种子与手动增量，含类型与完成状态 */
+function buildRequirements(){
+  const requirements = allRecords().map(r=>({
+    id:r.id, projectKey:r.projectKey, rawReq:r.rawReq,
+    changeType:r.changeType, status:r.status, priority:r.priority,
+    source:r.source||'seed', versionTag:r.versionTag||'', owner:r.owner||'', createdAt:r.createdAt||''
+  }));
+  return { repo:REPO, branch:BRANCH, generatedAt:new Date().toISOString(), requirements };
 }
 
 function download(name, content, type){
@@ -553,7 +590,7 @@ function exportMarkdown(){
 }
 
 function clearLocal(){
-  if(!confirm('确定清空浏览器本地登记的全部新增条目？（种子数据集不受影响）')) return;
+  if(!confirm('确定清空浏览器本地草稿条目？（已入库的种子基线与手动增量不受影响）')) return;
   localStorage.removeItem(STORE_KEY); refreshAll();
 }
 

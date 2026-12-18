@@ -1,0 +1,19 @@
+{
+  "repo": "neuraforge-cn/requirement-increment-analysis",
+  "branch": "main",
+  "generatedAt": "2026-12-19T01:30:00+08:00",
+  "requirements": [
+    {
+      "id": "INC-001",
+      "projectKey": "logo-generator",
+      "rawReq": "我有一个需求，做一个logo自动生成的软件，请帮我分析需求，并生成原型",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.1",
+      "owner": "产品组",
+      "createdAt": "2026-12-19"
+    }
+  ]
+}
