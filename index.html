@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>需求增量更新与分析 · 多项目管理台</title>
-<meta name="description" content="单仓库多项目需求增量管理：每个项目维护独立原型与需求基线；在对话中沉淀原始需求原文，记录改造前基线与改造后全面理解，绑定 GitHub 提交号回溯版本演进。">
+<meta name="description" content="单仓库多项目需求增量管理：每个项目维护独立原型与需求基线；登记原始需求原文，记录改造前基线与改造后全面理解，绑定 GitHub 提交号回溯版本演进。">
 <style>
   :root{
     --bg:#0f1620; --panel:#17212e; --panel-2:#1e2a3a; --line:#2c3a4d;
@@ -99,8 +99,17 @@
   .impact{margin-top:12px;padding:12px 14px;background:rgba(245,158,11,.08);border-left:3px solid var(--warn);border-radius:0 10px 10px 0}
   .empty{color:var(--muted);text-align:center;padding:40px 0}
 
+  form.increment{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
+  .form-field{display:flex;flex-direction:column;gap:6px}
+  .form-field label{font-size:13px;color:var(--muted)}
+  .form-field input,.form-field select,.form-field textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
+  .form-field textarea{resize:vertical;min-height:72px}
+  .form-field.full{grid-column:1/-1}
+  .form-actions{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px}
   .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+  .btn.danger{background:rgba(239,68,68,.15);color:var(--danger)}
+  .form-actions .hint{color:var(--muted);font-size:13px}
 
   .baseline-table{width:100%;border-collapse:collapse;font-size:14px}
   .baseline-table th,.baseline-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
@@ -120,7 +129,7 @@
   <div class="wrap">
     <div class="kicker">单仓库 · 多项目 · 需求增量与版本回溯</div>
     <h1>需求增量更新与分析 · 多项目管理台</h1>
-    <p class="subtitle">所有业务项目统一维护在 <code>neuraforge-cn/requirement-increment-analysis</code> 仓库内：每个项目拥有独立原型与需求基线。增量需求在对话过程中沉淀，先逐字保留原始描述原文，再改造项目原型与需求，最后回填本次需求的全面理解描述，并绑定提交号用于回溯。</p>
+    <p class="subtitle">所有业务项目统一维护在 <code>neuraforge-cn/requirement-increment-analysis</code> 仓库内：每个项目拥有独立原型与需求基线。收到需求时先登记原始描述原文，再改造项目原型与需求，最后回填本次需求的全面理解描述，并绑定提交号用于回溯。</p>
     <div class="meta-row">
       <span>托管仓库：<b>neuraforge-cn/requirement-increment-analysis</b></span>
       <span>分支：<b>main</b></span>
@@ -136,6 +145,7 @@
     <div class="tab-list" id="tab-list">
       <button class="tab-btn active" data-view="overview">项目总览</button>
       <button class="tab-btn" data-view="list">增量清单</button>
+      <button class="tab-btn" data-view="register">登记增量</button>
       <button class="tab-btn" data-view="baseline">基线与版本</button>
       <button class="tab-btn" data-view="about">关于</button>
     </div>
@@ -163,11 +173,80 @@
       <select id="f-project"><option value="">全部项目</option></select>
       <select id="f-type"><option value="">全部类型</option></select>
       <select id="f-status"><option value="">全部状态</option></select>
-      <button class="btn ghost" id="btn-export-json" type="button">导出 records.json</button>
-      <button class="btn ghost" id="btn-export-md" type="button">导出 Markdown 纪要</button>
     </div>
     <div class="req-list" id="req-list"></div>
     <div class="empty" id="list-empty" style="display:none">没有匹配当前筛选条件的增量条目。</div>
+  </section>
+
+  <!-- ===== 登记增量 ===== -->
+  <section class="view" id="view-register">
+    <form class="increment" id="increment-form" onsubmit="return false">
+      <div class="form-field">
+        <label>归属项目</label>
+        <select id="r-project" required></select>
+      </div>
+      <div class="form-field">
+        <label>变更类型</label>
+        <select id="r-type">
+          <option value="add">新增</option>
+          <option value="modify">变更</option>
+          <option value="delete">删除</option>
+          <option value="refine">优化 / 细化</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>状态</label>
+        <select id="r-status">
+          <option value="pending">待处理</option>
+          <option value="in-progress">改造中</option>
+          <option value="review">待评审</option>
+          <option value="completed">已完成</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>优先级</label>
+        <select id="r-priority">
+          <option value="P1" selected>P1</option>
+          <option value="P0">P0</option>
+          <option value="P2">P2</option>
+        </select>
+      </div>
+      <div class="form-field full">
+        <label>原始需求描述（原文保留，不改写）</label>
+        <textarea id="r-raw" placeholder="收到需求时的原始说法，逐字记录，后续理解与改造都以此为准" required></textarea>
+      </div>
+      <div class="form-field full">
+        <label>改造前基线（基于最新代码的原型 / 需求现状快照）</label>
+        <textarea id="r-before" placeholder="拉取仓库最新 main 分支后，记录当前原型与需求基线是什么；新增项可留空"></textarea>
+      </div>
+      <div class="form-field full">
+        <label>改造后全面理解（结合改造结果回填的规范描述）</label>
+        <textarea id="r-after" placeholder="改造完成后，沉淀对这条需求的完整理解：目标、边界、落地方案、与基线的差异、影响范围"></textarea>
+      </div>
+      <div class="form-field">
+        <label>影响文件（逗号分隔）</label>
+        <input id="r-files" placeholder="如 index.html, data/records.json">
+      </div>
+      <div class="form-field">
+        <label>版本标签</label>
+        <input id="r-version" placeholder="如 v1.2">
+      </div>
+      <div class="form-field">
+        <label>负责人</label>
+        <input id="r-owner" placeholder="负责人 / 团队">
+      </div>
+      <div class="form-field full">
+        <label>备注 / 来源</label>
+        <textarea id="r-note" placeholder="需求来源、会议纪要、补充说明"></textarea>
+      </div>
+      <div class="form-actions">
+        <button class="btn" id="btn-add" type="button">登记增量</button>
+        <button class="btn ghost" id="btn-export-json" type="button">导出 records.json</button>
+        <button class="btn ghost" id="btn-export-md" type="button">导出 Markdown 纪要</button>
+        <button class="btn danger" id="btn-clear" type="button">清空本地新增</button>
+        <span class="hint">本地登记内容保存在当前浏览器（localStorage）；种子数据集与导出 JSON 可提交回仓库作为可信基线。</span>
+      </div>
+    </form>
   </section>
 
   <!-- ===== 基线与版本 ===== -->
@@ -195,13 +274,13 @@
       <h3>站点说明</h3>
       <p>本站点是「需求增量更新与分析」的多项目管理台，入口为 <code>index.html</code>，无后端依赖。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
       <ul>
-        <li><b>原始需求</b>：对话中逐字保留用户原始描述，后续理解与改造均以此为准。</li>
+        <li><b>原始需求</b>：登记时逐字保留用户原始描述，后续理解与改造均以此为准。</li>
         <li><b>改造前基线</b>：基于最新 main 分支代码，记录原型 / 需求现状快照。</li>
         <li><b>改造后理解</b>：结合改造结果回填的规范描述，包含目标、边界、方案、差异与影响。</li>
         <li><b>版本回溯</b>：每条记录绑定提交号，支持按项目、类型、状态检索演进链路。</li>
         <li><b>代码归属</b>：源码托管于 <a href="https://github.com/neuraforge-cn" target="_blank" rel="noopener">github.com/neuraforge-cn</a> 的 <code>requirement-increment-analysis</code> 仓库；静态资源通过 MCP 服务 <code>model-site-monitor</code> 发布。</li>
       </ul>
-      <p>标准闭环：MCP 拉取最新 main → 在对话中沉淀原始需求 → 改造原型 / 需求 → 回填全面理解 → 提交仓库 → MCP 重新发布。</p>
+      <p>标准闭环：MCP 拉取最新 main → 登记原始需求 → 改造原型 / 需求 → 回填全面理解 → 提交仓库 → MCP 重新发布。</p>
     </div>
   </section>
 
@@ -230,6 +309,7 @@ const STATUS_META = {
 const REPO = 'neuraforge-cn/requirement-increment-analysis';
 const BRANCH = 'main';
 const BASE_COMMIT = 'd36639aaf64c6c33d75c9ac4a68303cbc1f421f';
+const STORE_KEY = 'ria-records-v2';
 
 /* ==================== 项目（逻辑条目，单仓库内维护） ==================== */
 const PROJECTS = [
@@ -256,10 +336,14 @@ const SEED = [
     githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT } }
 ];
 
-/* ==================== 数据读取 ==================== */
-/* 增量需求均在对话过程中产生并由助手写入种子数据，页面不再提供表单录入与浏览器本地留存。 */
+/* ==================== 数据读写 ==================== */
+function readLocal(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }catch(e){ return []; } }
+function writeLocal(a){ localStorage.setItem(STORE_KEY, JSON.stringify(a)); }
 function allRecords(){
-  return SEED.slice().sort((a,b)=> (b.createdAt+a.id).localeCompare(a.createdAt+a.id));
+  const local = readLocal();
+  const map = new Map(SEED.map(x=>[x.id,x]));
+  local.forEach(x=>map.set(x.id,x));
+  return Array.from(map.values()).sort((a,b)=> (b.createdAt+a.id).localeCompare(a.createdAt+a.id));
 }
 function projectByKey(k){ return PROJECTS.find(p=>p.key===k) || { key:k, name:k }; }
 function $(id){ return document.getElementById(id); }
@@ -352,6 +436,7 @@ function initFilters(records){
   fill($('f-project'), PROJECTS.map(p=>p.key), k=>projectByKey(k).name);
   fill($('f-type'), Object.keys(TYPE_META), v=>TYPE_META[v].label);
   fill($('f-status'), Object.keys(STATUS_META), v=>STATUS_META[v].label);
+  fill($('r-project'), PROJECTS.map(p=>p.key), k=>projectByKey(k).name);
 }
 
 function applyFilters(records){
@@ -417,7 +502,28 @@ function renderBaseline(){
     </tr>`).join('');
 }
 
-/* ==================== 导出 ==================== */
+/* ==================== 登记 / 导出 ==================== */
+function registerItem(){
+  const id = 'INC-' + Date.now().toString().slice(-6);
+  const files = $('r-files').value.split(',').map(x=>x.trim()).filter(Boolean);
+  const item = {
+    id, projectKey:$('r-project').value, rawReq:$('r-raw').value.trim(),
+    changeType:$('r-type').value, status:$('r-status').value, priority:$('r-priority').value,
+    beforeSummary:$('r-before').value.trim(), afterSummary:$('r-after').value.trim(),
+    affectedFiles:files, versionTag:$('r-version').value.trim(), owner:$('r-owner').value.trim(),
+    note:$('r-note').value.trim(), createdAt:new Date().toISOString().slice(0,10),
+    githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT }
+  };
+  if(!item.rawReq){ alert('请填写原始需求描述'); return; }
+  const local = readLocal();
+  const idx = local.findIndex(x=>x.id===item.id);
+  if(idx>=0) local[idx]=item; else local.push(item);
+  writeLocal(local);
+  ['r-raw','r-before','r-after','r-files','r-version','r-owner','r-note'].forEach(k=>$(k).value='');
+  refreshAll();
+  alert('已登记增量：'+id);
+}
+
 function buildExport(){
   const records = allRecords().map(r=>({...r, githubRef:r.githubRef||{repo:REPO,branch:BRANCH,baseCommit:BASE_COMMIT}}));
   return { repo:REPO, branch:BRANCH, exportedAt:new Date().toISOString(), projects:PROJECTS, records };
@@ -446,6 +552,11 @@ function exportMarkdown(){
   download('requirement-increment.md', md, 'text/markdown');
 }
 
+function clearLocal(){
+  if(!confirm('确定清空浏览器本地登记的全部新增条目？（种子数据集不受影响）')) return;
+  localStorage.removeItem(STORE_KEY); refreshAll();
+}
+
 /* ==================== 导航 / 刷新 ==================== */
 function refreshAll(){
   const records=allRecords();
@@ -470,8 +581,10 @@ function bindFilters(){ ['search','f-project','f-type','f-status'].forEach(id=>{
   const records=allRecords();
   initFilters(records);
   bindTabs(); bindFilters();
+  $('btn-add').addEventListener('click',registerItem);
   $('btn-export-json').addEventListener('click',exportJson);
   $('btn-export-md').addEventListener('click',exportMarkdown);
+  $('btn-clear').addEventListener('click',clearLocal);
   refreshAll();
 })();
 </script>
