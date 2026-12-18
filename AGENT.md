@@ -200,7 +200,7 @@ zip -r requirement-increment-analysis.zip \
 {
   "project_name": "requirement-increment-analysis",
   "archive_base64": "<zip 的 Base64>",
-  "description": "单仓库多项目需求增量更新与分析静态站点（管理台 + 项目原型）",
+  "description": "需求管理与原型设计",
   "note": "<本次变更摘要>"
 }
 ```
