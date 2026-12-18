@@ -246,8 +246,8 @@
         <button class="btn" id="btn-add" type="button">登记增量</button>
         <button class="btn ghost" id="btn-export-json" type="button">导出 records.json</button>
         <button class="btn ghost" id="btn-export-md" type="button">导出 Markdown 纪要</button>
-        <button class="btn danger" id="btn-clear" type="button">清空本地新增</button>
-        <span class="hint">本地登记内容保存在当前浏览器（localStorage）；种子数据集与导出 JSON 可提交回仓库作为可信基线。</span>
+        <button class="btn danger" id="btn-clear" type="button">清空本地草稿</button>
+        <span class="hint">登记后通过 <code>/mcp/json</code> 写入服务端 <code>data/manual_increments.json</code> 并同步 <code>requirements.json</code>；写入失败时暂存为浏览器本地草稿。</span>
       </div>
     </form>
   </section>
@@ -275,12 +275,13 @@
   <section class="view about" id="view-about">
     <div class="panel">
       <h3>站点说明</h3>
-      <p>本站点是「需求增量更新与分析」的多项目管理台，入口为 <code>index.html</code>，无后端依赖。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
+      <p>本站点是「需求管理与原型设计」的多项目管理台，入口为 <code>index.html</code>；清单读取为静态资源，登记条目通过同域 <code>/mcp/json</code> 接口增量写入服务端 JSON 文件。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
       <ul>
         <li><b>原始需求</b>：登记时逐字保留用户原始描述，后续理解与改造均以此为准。</li>
         <li><b>改造前基线</b>：基于最新 main 分支代码，记录原型 / 需求现状快照。</li>
         <li><b>改造后理解</b>：结合改造结果回填的规范描述，包含目标、边界、方案、差异与影响。</li>
         <li><b>版本回溯</b>：每条记录绑定提交号，支持按项目、类型、状态检索演进链路。</li>
+        <li><b>持久化</b>：登记条目写入 <code>data/manual_increments.json</code>，并按 id 同步全量清单 <code>data/requirements.json</code>；接口不可用时降级为浏览器本地草稿。</li>
         <li><b>代码归属</b>：源码托管于 <a href="https://github.com/neuraforge-cn" target="_blank" rel="noopener">github.com/neuraforge-cn</a> 的 <code>requirement-increment-analysis</code> 仓库；静态资源通过 MCP 服务 <code>model-site-monitor</code> 发布。</li>
       </ul>
       <p>标准闭环：MCP 拉取最新 main → 登记原始需求 → 改造原型 / 需求 → 回填全面理解 → 提交仓库 → MCP 重新发布。</p>
@@ -313,6 +314,15 @@ const REPO = 'neuraforge-cn/requirement-increment-analysis';
 const BRANCH = 'main';
 const BASE_COMMIT = 'd36639aaf64c6c33d75c9ac4a68303cbc1f421f';
 const STORE_KEY = 'ria-records-v2';
+
+/* 服务端 JSON 增量写入通道：/mcp/json（同域，免 token）。
+   契约：POST { project_name, path(项目内 .json 相对路径), content(JSON 字符串) }；
+   双方均为对象时按字段增量合并，落盘为缩进规范 JSON。 */
+const PROJECT_NAME = 'requirement-increment-analysis';
+const MCP_JSON_ENDPOINT = '/mcp/json';
+const DATA_MANUAL = 'data/manual_increments.json';
+const DATA_REQ = 'data/requirements.json';
+function dataUrl(name){ return new URL('data/'+name, document.baseURI).href; }
 
 /* 来源标记：seed=种子基线（已入库），manual=手动增量（已入库镜像），draft=浏览器本地草稿（尚未入库） */
 const SRC_META = {
@@ -354,6 +364,24 @@ const MANUAL = [];
 /* ==================== 数据读写 ==================== */
 function readLocal(){ try{ return JSON.parse(localStorage.getItem(STORE_KEY)) || []; }catch(e){ return []; } }
 function writeLocal(a){ localStorage.setItem(STORE_KEY, JSON.stringify(a)); }
+function removeLocalDraft(id){ const a=readLocal().filter(x=>x.id!==id); writeLocal(a); }
+
+/* 服务端读取 / 写入（同域 /mcp/json）；失败由调用方回退本地草稿 */
+async function fetchJson(url){ const r=await fetch(url,{cache:'no-store'}); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
+async function writeJson(path, payload){
+  const body={ project_name:PROJECT_NAME, path, content:JSON.stringify(payload) };
+  const r=await fetch(MCP_JSON_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  let j={}; try{ j=await r.json(); }catch(e){}
+  if(!r.ok||j.code!==0) throw new Error(j.message||('HTTP '+r.status));
+  return j.data;
+}
+async function loadServerData(){
+  try{
+    const d=await fetchJson(dataUrl('manual_increments.json'));
+    MANUAL.length=0;
+    (Array.isArray(d.records)?d.records:[]).forEach(x=>MANUAL.push({...x, source:'manual'}));
+  }catch(e){ /* 离线或尚未发布：保留内联 MANUAL 基线 */ }
+}
 function allRecords(){
   const map = new Map();
   SEED.forEach(x=>map.set(x.id,{...x, source:'seed'}));
@@ -520,7 +548,7 @@ function renderBaseline(){
 }
 
 /* ==================== 登记 / 导出 ==================== */
-function registerItem(){
+async function registerItem(){
   const id = 'INC-' + Date.now().toString().slice(-6);
   const files = $('r-files').value.split(',').map(x=>x.trim()).filter(Boolean);
   const item = {
@@ -529,17 +557,59 @@ function registerItem(){
     beforeSummary:$('r-before').value.trim(), afterSummary:$('r-after').value.trim(),
     affectedFiles:files, versionTag:$('r-version').value.trim(), owner:$('r-owner').value.trim(),
     note:$('r-note').value.trim(), createdAt:new Date().toISOString().slice(0,10),
-    source:'draft',
     githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT }
   };
   if(!item.rawReq){ alert('请填写原始需求描述'); return; }
-  const local = readLocal();
-  const idx = local.findIndex(x=>x.id===item.id);
-  if(idx>=0) local[idx]=item; else local.push(item);
-  writeLocal(local);
-  ['r-raw','r-before','r-after','r-files','r-version','r-owner','r-note'].forEach(k=>$(k).value='');
-  refreshAll();
-  alert('已登记增量：'+id);
+
+  const btn=$('btn-add');
+  btn.disabled=true; btn.textContent='写入中…';
+  try{
+    // 1) 拉取服务端当前手动增量清单，按 id 合并追加
+    const manual = await loadServerManual();
+    const idx = manual.findIndex(x=>x.id===id);
+    const record = {...item, source:'manual'};
+    if(idx>=0) manual[idx]=record; else manual.push(record);
+    // 2) 增量写回 data/manual_increments.json
+    await writeJson(DATA_MANUAL, { repo:REPO, branch:BRANCH, source:'manual', records:manual });
+    // 3) 同步全量需求清单 data/requirements.json（按 id 去重 upsert）
+    await upsertRequirement(record);
+    // 4) 刷新内存基线并清理同 id 本地草稿
+    MANUAL.length=0; manual.forEach(x=>MANUAL.push({...x, source:'manual'}));
+    removeLocalDraft(id);
+    ['r-raw','r-before','r-after','r-files','r-version','r-owner','r-note'].forEach(k=>$(k).value='');
+    refreshAll();
+    alert('已登记并写入服务端：'+id);
+  }catch(err){
+    // 写入失败：回退本地草稿，避免丢失录入
+    const local=readLocal(); const li=local.findIndex(x=>x.id===id);
+    const draft={...item, source:'draft'};
+    if(li>=0) local[li]=draft; else local.push(draft);
+    writeLocal(local);
+    refreshAll();
+    alert('服务端写入失败，已暂存为本地草稿：'+id+'\n'+(err&&err.message?err.message:err));
+  }finally{
+    btn.disabled=false; btn.textContent='登记增量';
+  }
+}
+
+async function loadServerManual(){
+  try{ const d=await fetchJson(dataUrl('manual_increments.json')); return Array.isArray(d.records)?d.records:[]; }
+  catch(e){ return MANUAL.map(x=>({...x})); }
+}
+
+async function upsertRequirement(rec){
+  let reqs=[]; const base={ repo:REPO, branch:BRANCH };
+  try{
+    const d=await fetchJson(dataUrl('requirements.json'));
+    reqs=Array.isArray(d.requirements)?d.requirements:[];
+    Object.assign(base,d);
+  }catch(e){}
+  const entry={ id:rec.id, projectKey:rec.projectKey, rawReq:rec.rawReq, changeType:rec.changeType,
+    status:rec.status, priority:rec.priority, source:'manual', versionTag:rec.versionTag||'',
+    owner:rec.owner||'', createdAt:rec.createdAt||'' };
+  const i=reqs.findIndex(x=>x.id===rec.id);
+  if(i>=0) reqs[i]=entry; else reqs.push(entry);
+  await writeJson(DATA_REQ, {...base, requirements:reqs, generatedAt:new Date().toISOString()});
 }
 
 function buildExport(){
@@ -615,14 +685,14 @@ function bindTabs(){
 function bindFilters(){ ['search','f-project','f-type','f-status'].forEach(id=>{ $(id).addEventListener('input',renderList); $(id).addEventListener('change',renderList); }); }
 
 (function init(){
-  const records=allRecords();
-  initFilters(records);
+  initFilters(allRecords());
   bindTabs(); bindFilters();
   $('btn-add').addEventListener('click',registerItem);
   $('btn-export-json').addEventListener('click',exportJson);
   $('btn-export-md').addEventListener('click',exportMarkdown);
   $('btn-clear').addEventListener('click',clearLocal);
   refreshAll();
+  loadServerData().then(refreshAll);
 })();
 </script>
 </body>

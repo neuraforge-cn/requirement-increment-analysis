@@ -9,7 +9,7 @@
 ## 1. 目标与产物
 
 - **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。
-- **站点产物**：纯静态站点，入口 `index.html`（HTML + 内联 CSS/JS，单文件自包含，无后端、无构建工具）。
+- **站点产物**：入口 `index.html`（HTML + 内联 CSS/JS，单文件自包含，原生 JS、无构建工具）；清单读取为静态资源，登记条目经同域 `/mcp/json` REST 接口增量写入服务端 JSON 文件。
 - **交付方式**：代码**不推送到 GitHub**；改动产物打包后经 MCP 服务 `model-site-monitor` 覆盖发布为静态站点。
 
 ## 2. 接入信息（环境常量）
@@ -23,6 +23,7 @@
 | 对外入口 | `http://8.145.62.249:9410/p/requirement-increment-analysis/` |
 | 服务端根目录 | `/www/wwwroot/projects/requirement-increment-analysis` |
 | 原型访问前缀 | `http://8.145.62.249:9410/p/requirement-increment-analysis/projects/<key>/` |
+| JSON 写接口 | `POST /mcp/json`（同域，免 token；契约见 §5） |
 
 **凭证约定（红线）**
 
@@ -97,9 +98,9 @@ requirement-increment-analysis/
 | `data/requirements.json` | **全量需求清单**：聚合种子与手动增量，每条含需求描述 `rawReq`、类型 `changeType`、完成状态 `status`、优先级、项目、日期 | `seed` / `manual` / `draft` |
 | `data/manual_increments.json` | **手动登记增量**：通过「登记增量」表单产生的增量条目完整记录；已入库部分对应页面内联 `MANUAL`，本地草稿为 `draft` | `manual` / `draft` |
 
-- 页面内联对应物：`SEED`（种子基线）、`MANUAL`（已入库手动增量）、`localStorage`（浏览器本地草稿 `draft`）；`allRecords()` 按 `seed → manual → draft` 合并去重。
-- 来源标记：`seed` 种子基线（已入库）、`manual` 手动增量（已入库）、`draft` 本地草稿（仅浏览器，尚未入库）。
-- 静态站点无后端，浏览器不能直接写回仓库文件；表单登记先落 `localStorage` 草稿，**发布前由助手升格**进 `MANUAL` 与对应 JSON，再随整包上传。
+- 页面内联对应物：`SEED`（种子基线）、`MANUAL`（已入库手动增量，启动时从 `data/manual_increments.json` 拉取回填）、`localStorage`（浏览器本地草稿 `draft`）；`allRecords()` 按 `seed → manual → draft` 合并去重。
+- 来源标记：`seed` 种子基线（已入库）、`manual` 手动增量（已入库）、`draft` 本地草稿（仅浏览器，降级兜底）。
+- 表单提交时：前端先 GET 当前 `data/manual_increments.json`，按 id 合并追加条目，再 POST `/mcp/json` 增量写回；同时按 id upsert `data/requirements.json`。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
 
 ## 4. 标准工作闭环（每次任务按序执行）
 
@@ -121,7 +122,7 @@ requirement-increment-analysis/
 5. **本地清单查不到目标需求时先触发推送**：若要实现的需求在本地 `SEED` / `MANUAL` / `requirements.json` / `records.json` 中都不存在，不要直接判定为新需求——该需求可能已在服务器上、但尚未推送到 GitHub。此时先调一次 `deploy_static_project` 发布一版，触发服务器 → GitHub 推送同步，再 `pull_github_archive` 拉取最新核对，确认确实缺失后再新建记录。
 
 ### 步骤 2 · 登记原始需求
-- 增量需求有两种来源：① 页面「登记增量」表单录入，条目保存在当前浏览器 `localStorage`（本地新增，可清空）；② 对话过程中沉淀，由助手写入内联种子数据 `SEED`。
+- 增量需求有两种来源：① 页面「登记增量」表单录入，经 `/mcp/json` 写入服务端 `data/manual_increments.json`，失败时暂存 `localStorage` 草稿；② 对话过程中沉淀，由助手写入内联种子数据 `SEED`。
 - 无论哪种来源，都逐字记录用户原始说法到 `rawReq`；后续理解与改造均以此为准。
 
 ### 步骤 3 · 写改造前基线
@@ -174,6 +175,26 @@ requirement-increment-analysis/
 - `archive_base64`：站点 zip 的 Base64 字符串。
 - `description`：站点一句话描述；`note`：本次发布说明（变更摘要）。
 
+### 5.1 REST 写接口 `/mcp/json`
+
+- 方法 / 路径：`POST /mcp/json`，同域调用，**不携带 token**（浏览器可直连）。
+- 请求体（JSON）：
+
+```json
+{
+  "project_name": "requirement-increment-analysis",
+  "path": "data/manual_increments.json",
+  "content": "{\"repo\":\"...\",\"records\":[]}"
+}
+```
+
+- 字段约定：
+  - `path`：项目内 `.json` **相对路径**；禁止 `..` 与 `.git`，越界返回 422。
+  - `content`：**JSON 序列化后的字符串**（二次转义），不是对象；写入前服务端校验 JSON 合法性。
+  - 行为：文件不存在则创建并补齐目录；已存在且双方均为对象时按字段增量合并；落盘为缩进规范 JSON。数组字段按整体替换（追加前需先 GET 当前数组，合并后整份回写）。
+- 返回：成功 `{ "code": 0, "message": "ok", "data": { project_name, path, created, content } }`；参数不合法 `422 { "code": 422, "message": "请求参数不正确" }`。
+- 前端对接顺序：GET 当前 JSON → 内存按 id 合并 / upsert → POST 整份对象作为 `content`；`requirements.json` 与 `manual_increments.json` 同此模式。
+
 ## 6. 新增项目 / 新增增量记录规范
 
 ### 6.1 新增一个项目
@@ -188,14 +209,14 @@ requirement-increment-analysis/
 3. `affectedFiles` 列出本次真实改动文件；`githubRef.baseCommit` 填本次分析所依据的提交号。
 4. 同步 `data/records.json`。
 5. 若项目为本次新增，先按 6.1 建项目条目，再挂增量记录。
-6. 页面表单（「登记增量」）产生的条目先作为 `draft` 写入浏览器 `localStorage`；升格为正式记录时，写入 `MANUAL` 与 `data/manual_increments.json`，并进入 `data/requirements.json` 全量清单。
+6. 页面表单条目经 `/mcp/json` 直接写入 `data/manual_increments.json` 并进入 `data/requirements.json`；写入失败时先落 `localStorage`（`draft`），恢复后再升格进 `MANUAL` 与两份 JSON。
 
 ## 7. 代码与原型约束
 
 - **单文件自包含**：一个 `.html` 到手可用；CSS 写 `<style>`、JS 写 `<script>` 内联块，不拆 `.js` / `.css`，不引入构建工具。
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
-- **数据内联**：`file://` 下不能依赖 `fetch` 读本地 JSON；固定数据内联进 JS，`data/*.json` 仅作镜像 / 导出存档。
+- **数据内联**：`file://` 下不能依赖 `fetch` 读本地 JSON；固定数据内联进 JS，`data/*.json` 作镜像 / 导出存档。线上经 HTTP 访问时可 fetch `data/*.json`；写操作仅走 `/mcp/json`，前端不持有 token。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不推 GitHub**：按约定只做 MCP 发布，不 `git push`；仓库内不残留密钥、不残留打包 zip / 截图。
 
@@ -241,7 +262,7 @@ zip -r requirement-increment-analysis.zip \
 
 - **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
 - **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
-- **浏览器本地留存仅为临时**：表单录入条目存在 `localStorage`（`draft`），换浏览器 / 清缓存即失；要成为可回溯的正式基线，须升格进 `MANUAL` / `SEED` 并同步 `data/manual_increments.json`、`data/requirements.json` 镜像。
+- **本地草稿仅为降级兜底**：`/mcp/json` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；正式基线以服务端 `data/manual_increments.json` / `data/requirements.json` 为准，升格进 `MANUAL` / `SEED` 后随整包发布。
 - **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
 - **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
 - **拉取返回空 / 无归档**：检查 `project_name` 拼写、仓库是否私有、凭证是否有效；直连端点，不走代理。
