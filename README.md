@@ -1,62 +1,79 @@
-# 需求增量更新与分析（requirement-increment-analysis）
+# 需求增量更新与分析 · 多项目管理台（requirement-increment-analysis）
 
-面向版本迭代的**需求增量更新与分析**静态站点。入口文件为 `index.html`，无后端依赖、无构建工具，数据以内联种子数据集 + 浏览器本地留存（localStorage）方式运行。
+单仓库多项目的**需求增量更新与分析**静态站点。所有业务项目都作为逻辑条目维护在本仓库内，**不单独开设 GitHub 仓库**。入口文件为 `index.html`，无后端依赖、无构建工具；数据以内联种子数据集 + 浏览器本地留存（localStorage）方式运行。
+
+## 核心工作闭环
+
+> 每次分析 / 改造前，先通过 MCP 拉取 `main` 分支最新代码，不依赖旧缓存。
+
+1. **拉取基线**：MCP 工具 `pull_github_archive` 拉取本仓库 `main` 最新代码（不含 `.git`），确认当前原型与需求现状。
+2. **登记原始需求**：逐字保留收到的原始描述，不改写；后续理解与改造均以此为准。
+3. **改造原型 / 需求**：在对应项目原型上改造，记录影响文件。
+4. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
+5. **提交与发布**：提交回 `main`，再调用 MCP `deploy_static_project` 覆盖发布；每条增量绑定 `baseCommit` 支持回溯。
 
 ## 功能
 
-- **增量类型记录**：新增（added）、变更（changed）、删除（removed）、优化（optimized）。
-- **基线对比**：变更 / 优化条目展示「基线 → 当前」口径差异，并记录影响面与风险研判。
-- **统计分析**：增量类型、业务分类、状态、优先级分布，以及按版本的演进趋势。
-- **风险研判**：汇总 P0 与风险条目，列出影响面与应对提示。
-- **增量登记**：页面内表单录入新需求，本地留存、可导出 JSON；支持清空本地新增。
-- **筛选检索**：按类型、状态、分类、优先级过滤，并支持标题 / 编号 / 备注关键词搜索。
+- **多项目管理**：项目作为逻辑条目隔离，各有独立原型路径、负责人与基线提交。
+- **三段式记录**：原始需求（原文）→ 改造前基线快照 → 改造后全面理解。
+- **统计分析**：增量类型、状态、各项目记录数分布，以及待处理 / P0 风险条目汇总。
+- **筛选检索**：按项目、类型、状态过滤，支持关键词搜索原始描述 / 理解 / 备注。
+- **导出存档**：导出 `records.json` 与 Markdown 变更纪要；本地新增可清空。
 
 ## 目录结构
 
 ```
 requirement-increment-analysis/
-├── index.html      # 站点唯一入口（HTML + 内联 CSS/JS，单文件自包含）
-├── README.md       # 项目说明
-└── assets/          # 预留静态资源目录（当前无外部素材）
+├── index.html                       # 管理台唯一入口（HTML + 内联 CSS/JS，单文件自包含）
+├── data/
+│   ├── projects.json                # 项目元数据（种子镜像）
+│   └── records.json                # 全部增量记录（种子镜像）
+├── projects/
+│   ├── video-platform/index.html    # 视联网监控平台原型
+│   └── data-insight/index.html      # 统计分析与报表原型
+├── README.md
+└── .mcp-publish.json                # MCP 发布元数据（服务回写）
 ```
 
-## 数据模型（每条需求）
+## 数据模型（每条增量记录）
 
 | 字段 | 说明 |
 | --- | --- |
-| `id` | 需求编号，如 REQ-001 |
-| `title` | 需求标题 |
-| `category` | 业务分类：接入管理 / 视频监控 / 告警联动 / 用户权限 / 平台级联 / 统计分析 |
-| `type` | 增量类型：added / changed / removed / optimized |
-| `status` | 状态：draft / in-review / approved / delivered / risk |
+| `id` | 增量编号，如 INC-001 |
+| `projectKey` | 归属项目标识，对应 `projects.json` |
+| `rawReq` | 原始需求描述，**原文保留不改写** |
+| `changeType` | 增量类型：`add` 新增 / `modify` 变更 / `delete` 删除 / `refine` 优化细化 |
+| `status` | 状态：`pending` 待处理 / `in-progress` 改造中 / `review` 待评审 / `completed` 已完成 |
 | `priority` | 优先级：P0 / P1 / P2 |
-| `version` | 归属版本，如 v1.2 |
+| `beforeSummary` | 改造前基线：基于最新代码的原型 / 需求现状快照（新增可留空） |
+| `afterSummary` | 改造后全面理解：目标、边界、方案、差异与影响 |
+| `affectedFiles` | 本次改动的文件列表 |
+| `versionTag` | 版本标签，如 v1.2 |
 | `owner` | 负责人 / 团队 |
-| `date` | 登记日期 |
-| `baseline` | 变更前基线口径（新增可留空） |
-| `current` | 当前版本口径 |
+| `createdAt` | 登记日期 |
 | `impact` | 影响面与风险研判 |
 | `note` | 备注 / 来源 |
+| `githubRef` | 分析依据的代码版本：`repo` / `branch` / `baseCommit` |
 
 ## 更新方式
 
-1. **页面内登记**：进入「增量登记」填写表单，条目保存在当前浏览器，可导出 JSON 存档。
-2. **修改种子数据集**：编辑 `index.html` 中 `SEED` 数组，重新打包发布。
+1. **页面内登记**：「登记增量」填写表单，条目保存在当前浏览器，可导出 JSON / Markdown 存档。
+2. **修改种子数据集**：编辑 `index.html` 中的 `PROJECTS`、`SEED` 数组，并同步 `data/*.json`，重新打包发布。
 
-## 代码归属与发布
+## 代码归属与 MCP 发布
 
-- 源码托管于 GitHub 组织：<https://github.com/neuraforge-cn>
-- 静态资源通过 MCP 服务 `model-site-monitor` 发布：
-  - MCP 地址：`http://8.145.62.249:9410/mcp`
-  - 发布工具：`deploy_static_project`（上传 zip，按项目目录名判断新增 / 更新覆盖）
+- 源码仓库：<https://github.com/neuraforge-cn/requirement-increment-analysis>（分支 `main`）
+- MCP 服务 `model-site-monitor`：`http://8.145.62.249:9410/mcp`
+  - `pull_github_archive`：按仓库名拉取 `main` 分支最新代码与提交号
+  - `deploy_static_project`：上传 zip，按项目目录名判断新增 / 更新覆盖
   - 项目名：`requirement-increment-analysis`
   - 对外入口：`http://8.145.62.249:9410/p/requirement-increment-analysis/`
 
-### 本地打包命令
+### 本地打包
 
 ```bash
 cd requirement-increment-analysis
-zip -r requirement-increment-analysis.zip index.html README.md assets
+zip -r requirement-increment-analysis.zip index.html README.md data projects .mcp-publish.json
 ```
 
-随后将 zip 的 Base64 传入 `deploy_static_project` 的 `archive_base64` 参数，`project_name` 填 `requirement-increment-analysis`。
+将 zip 的 Base64 传入 `deploy_static_project` 的 `archive_base64`，`project_name` 填 `requirement-increment-analysis`。

@@ -1,0 +1,28 @@
+{
+  "repo": "neuraforge-cn/requirement-increment-analysis",
+  "branch": "main",
+  "projects": [
+    {
+      "key": "video-platform",
+      "name": "视联网监控平台原型",
+      "category": "视频监控",
+      "owner": "平台组",
+      "status": "active",
+      "desc": "分支站点接入、实时预览、告警联动、平台级联与权限控制的一体化原型。",
+      "prototype": "projects/video-platform/index.html",
+      "baselineCommit": "579e519",
+      "updatedAt": "2026-12-19"
+    },
+    {
+      "key": "data-insight",
+      "name": "统计分析与报表原型",
+      "category": "统计分析",
+      "owner": "数据组",
+      "status": "active",
+      "desc": "按部门 / 站点汇总在线率、告警量与处置时长，地图点位聚合的分析原型。",
+      "prototype": "projects/data-insight/index.html",
+      "baselineCommit": "579e519",
+      "updatedAt": "2026-12-19"
+    }
+  ]
+}
