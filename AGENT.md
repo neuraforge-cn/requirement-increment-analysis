@@ -43,7 +43,7 @@ requirement-increment-analysis/
 │   ├── projects.json                # 项目元数据镜像（与 index.html 的 PROJECTS 保持一致）
 │   ├── records.json                 # 种子增量记录镜像（与 index.html 的 SEED 保持一致）
 │   ├── manual_increments.json       # 手动登记增量文件（表单登记条目，已入库部分；见 3.4）
-│   ├── requirements.json            # 全量需求文件（聚合种子 + 手动增量，含类型与完成状态；见 3.4）
+│   ├── requirements.json            # 全量需求清单（仅种子/正式基线 SEED，不含表单手动增量；见 3.4）
 │   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 └── projects/
     └── <project-key>/index.html    # 各项目独立原型页
@@ -95,12 +95,12 @@ requirement-increment-analysis/
 
 | 文件 | 职责 | 来源标记 `source` |
 | --- | --- | --- |
-| `data/requirements.json` | **全量需求清单**：聚合种子与手动增量，每条含需求描述 `rawReq`、类型 `changeType`、完成状态 `status`、优先级、项目、日期 | `seed` / `manual` / `draft` |
+| `data/requirements.json` | **全量需求清单（种子基线）**：仅收录种子 / 正式基线需求（内联 `SEED`），每条含需求描述 `rawReq`、类型 `changeType`、完成状态 `status`、优先级、项目、日期；**不收录表单登记的手动增量，表单不写入该文件** | `seed` |
 | `data/manual_increments.json` | **手动登记增量**：通过「登记增量」表单产生的增量条目完整记录；已入库部分对应页面内联 `MANUAL`，本地草稿为 `draft` | `manual` / `draft` |
 
-- 页面内联对应物：`SEED`（种子基线）、`MANUAL`（已入库手动增量，启动时从 `data/manual_increments.json` 拉取回填）、`localStorage`（浏览器本地草稿 `draft`）；`allRecords()` 按 `seed → manual → draft` 合并去重。
+- 页面内联对应物：`SEED`（种子基线）、`MANUAL`（已入库手动增量，启动时从 `data/manual_increments.json` 拉取回填）、`localStorage`（浏览器本地草稿 `draft`）；`allRecords()` 按 `seed → manual → draft` 合并去重，**仅用于清单视图浏览**，不落盘为 `requirements.json`。
 - 来源标记：`seed` 种子基线（已入库）、`manual` 手动增量（已入库）、`draft` 本地草稿（仅浏览器，降级兜底）。
-- 表单提交时：前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加条目，再 POST `/mcp/json` **整文件覆盖**写回；同时按 id upsert `data/requirements.json`。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
+- 表单提交时：前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加条目，再 POST `/mcp/json` **整文件覆盖**写回；**不回写 `data/requirements.json`**。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
 
 ## 4. 标准工作闭环（每次任务按序执行）
 
@@ -139,7 +139,7 @@ requirement-increment-analysis/
 ### 步骤 6 · 同步种子数据与镜像
 1. 编辑 `index.html` 的 `PROJECTS` / `SEED` / `MANUAL`。
 2. 同步 `data/projects.json`、`data/records.json`，逐条对齐。
-3. 重生成 `data/manual_increments.json`（手动增量：`MANUAL` + 待升格草稿）与 `data/requirements.json`（全量聚合：类型 + 完成状态 + 来源），与页面内联一致。
+3. 重生成 `data/manual_increments.json`（手动增量：`MANUAL` + 待升格草稿）；`data/requirements.json` 仅对齐 `SEED` 种子基线（类型 + 完成状态 + 来源），**不混入手动增量与草稿**。
 4. 如有流程性说明变化，同步更新 `README.md`。
 
 ### 步骤 7 · 自检（发布前必过）
@@ -193,7 +193,7 @@ requirement-increment-analysis/
   - `content`：**JSON 序列化后的字符串**（二次转义），不是对象；写入前服务端校验 JSON 合法性。
   - 行为：文件不存在则创建并补齐目录；已存在则**整文件覆盖替换**为本次提交的 JSON（不做字段合并）；落盘为缩进规范 JSON。只提交部分字段会清除旧字段。
 - 返回：成功 `{ "code": 0, "message": "ok", "data": { project_name, path, created, content } }`；参数不合法 `422 { "code": 422, "message": "请求参数不正确" }`。
-- 前端对接顺序：GET 当前 JSON → 内存按 id 去重 / upsert → POST **整份对象**作为 `content` 覆盖回写；必须带全顶层字段（`repo` / `branch` / `source` / 元数据等）与完整数组，`requirements.json` 与 `manual_increments.json` 同此模式。
+- 前端对接顺序（仅 `manual_increments.json`）：GET 当前清单 → 内存按 id 去重 → POST **整份对象**作为 `content` 覆盖回写；必须带全顶层字段（`repo` / `branch` / `source` / 元数据等）与完整数组。`requirements.json` 为种子基线只读镜像，**不经此接口写入**。
 
 ## 6. 新增项目 / 新增增量记录规范
 
@@ -209,7 +209,7 @@ requirement-increment-analysis/
 3. `affectedFiles` 列出本次真实改动文件；`githubRef.baseCommit` 填本次分析所依据的提交号。
 4. 同步 `data/records.json`。
 5. 若项目为本次新增，先按 6.1 建项目条目，再挂增量记录。
-6. 页面表单条目经 `/mcp/json` 直接写入 `data/manual_increments.json` 并进入 `data/requirements.json`；写入失败时先落 `localStorage`（`draft`），恢复后再升格进 `MANUAL` 与两份 JSON。
+6. 页面表单条目经 `/mcp/json` 直接写入 `data/manual_increments.json`，**不进入** `data/requirements.json`；写入失败时先落 `localStorage`（`draft`），恢复后再升格进 `MANUAL` 与手动增量文件。
 
 ## 7. 代码与原型约束
 
@@ -250,7 +250,7 @@ zip -r requirement-increment-analysis.zip \
 - [ ] 已 `list_github_commit_log` 比对缓存；不一致才拉取，拉取后核对文件
 - [ ] `rawReq` 为逐字原文，未改写
 - [ ] `PROJECTS` / `SEED` / `MANUAL` 与 `data/projects.json` / `data/records.json` / `data/manual_increments.json` 逐条一致
-- [ ] `data/requirements.json` 全量清单与页面 `allRecords()` 一致（类型、状态、来源齐全）
+- [ ] `data/requirements.json` 仅对齐 `SEED` 种子基线（类型、状态、来源齐全），**不含手动增量 / 草稿**
 - [ ] 枚举值合法（类型 / 状态 / 优先级），编号连续
 - [ ] 页面语法 / 控制台 0 错误，无已下线控件 / 函数残留引用
 - [ ] 打包排除 `.git`、临时素材、zip、截图
@@ -262,7 +262,7 @@ zip -r requirement-increment-analysis.zip \
 
 - **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
 - **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
-- **本地草稿仅为降级兜底**：`/mcp/json` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；正式基线以服务端 `data/manual_increments.json` / `data/requirements.json` 为准，升格进 `MANUAL` / `SEED` 后随整包发布。
+- **本地草稿仅为降级兜底**：`/mcp/json` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；手动增量以服务端 `data/manual_increments.json` 为准，种子基线以 `data/requirements.json`（对齐 `SEED`）为准，升格进 `MANUAL` / `SEED` 后随整包发布。
 - **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
 - **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
 - **拉取返回空 / 无归档**：检查 `project_name` 拼写、仓库是否私有、凭证是否有效；直连端点，不走代理。

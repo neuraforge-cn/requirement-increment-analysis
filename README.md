@@ -64,13 +64,13 @@ requirement-increment-analysis/
 
 ### 需求与增量数据文件
 
-- **`data/requirements.json`（全量需求）**：聚合种子与手动增量，每条含需求描述、类型 `changeType`、完成状态 `status`、优先级、来源 `source`（`seed` / `manual` / `draft`）。
+- **`data/requirements.json`（全量需求清单 · 种子基线）**：仅收录种子 / 正式基线需求（内联 `SEED`），每条含需求描述、类型 `changeType`、完成状态 `status`、优先级、来源 `source`；**不收录表单登记的手动增量**，表单不写入该文件。
 - **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；提交时先 GET 当前清单，内存按 id 去重追加，再经 `/mcp/json` 整文件覆盖写回；写入失败时降级为浏览器本地草稿。
 - 发布时整包上传，两份 JSON 随仓库进入最新版本；本地清单查不到目标需求时，先发布一版触发服务器 → GitHub 推送，再拉取核对，避免把服务器已有内容误判为缺失。
 
 ## 更新方式
 
-1. **页面内登记**：表单填写后，前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加，再 POST `/mcp/json` 整文件覆盖写回（不做字段合并）；同时按 id upsert 全量清单 `data/requirements.json`。
+1. **页面内登记**：表单填写后，前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加，再 POST `/mcp/json` 整文件覆盖写回（不做字段合并）；**不回写 `data/requirements.json`**，手动增量只进 `manual_increments.json`。
 2. **降级兜底**：接口不可用或写入报错时，条目暂存浏览器 localStorage 草稿，可导出 JSON / Markdown 存档，也可清空草稿。
 3. **重新打包发布**：经 MCP 覆盖发布；服务端已写入的条目在下次整包发布前应先拉取核对，避免被仓库旧清单覆盖。
 

@@ -117,6 +117,10 @@
   .baseline-table{width:100%;border-collapse:collapse;font-size:14px}
   .baseline-table th,.baseline-table td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left}
   .baseline-table th{color:var(--muted);font-weight:500;font-size:13px}
+  .src-panel{margin-bottom:18px}
+  .src-table td{font-size:13px;vertical-align:top}
+  .src-table td:first-child{white-space:nowrap}
+  .src-note{color:var(--muted);font-size:13px;margin-top:10px}
   .kv{display:grid;grid-template-columns:160px 1fr;gap:10px;padding:8px 0}
   .kv .k{color:var(--muted);font-size:13px}
   .about p{margin:10px 0;color:var(--muted)}
@@ -183,6 +187,39 @@
 
   <!-- ===== 登记增量 ===== -->
   <section class="view" id="view-register">
+    <div class="panel src-panel">
+      <h3>数据来源与存储（两份需求 JSON 职责划分）</h3>
+      <table class="baseline-table src-table">
+        <thead><tr><th>数据文件</th><th>数据源</th><th>写入方式</th><th>收录内容</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>data/requirements.json</code></td>
+            <td>种子 / 正式基线需求（内联 <code>SEED</code>，由助手在基线中沉淀）</td>
+            <td>只读镜像，随整包发布；<b>表单不写入</b></td>
+            <td>全量需求清单：需求描述、类型、完成状态、优先级、来源；<b>不收录表单登记的手动增量</b>。</td>
+          </tr>
+          <tr>
+            <td><code>data/manual_increments.json</code></td>
+            <td>页面「登记增量」表单录入（<code>MANUAL</code>）</td>
+            <td>提交时经 <code>/mcp/json</code> 整文件覆盖写入；失败降级浏览器本地草稿</td>
+            <td>手动增量完整记录：原始需求 → 改造前基线 → 改造后理解。</td>
+          </tr>
+          <tr>
+            <td><code>data/records.json</code></td>
+            <td>种子增量记录（<code>SEED</code>）镜像</td>
+            <td>随整包发布</td>
+            <td>与内联 <code>SEED</code> 逐条对齐。</td>
+          </tr>
+          <tr>
+            <td><code>data/projects.json</code></td>
+            <td>项目元数据（<code>PROJECTS</code>）镜像</td>
+            <td>随整包发布</td>
+            <td>与内联 <code>PROJECTS</code> 逐条对齐。</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="src-note">「增量清单」视图聚合种子、手动增量与本地草稿，仅用于浏览；正式落盘数据源以上表为准。</p>
+    </div>
     <form class="increment" id="increment-form" onsubmit="return false">
       <div class="form-field">
         <label>归属项目</label>
@@ -247,7 +284,7 @@
         <button class="btn ghost" id="btn-export-json" type="button">导出 records.json</button>
         <button class="btn ghost" id="btn-export-md" type="button">导出 Markdown 纪要</button>
         <button class="btn danger" id="btn-clear" type="button">清空本地草稿</button>
-        <span class="hint">登记后通过 <code>/mcp/json</code> 写入服务端 <code>data/manual_increments.json</code> 并同步 <code>requirements.json</code>；写入失败时暂存为浏览器本地草稿。</span>
+        <span class="hint">登记条目仅写入服务端 <code>data/manual_increments.json</code>；<code>requirements.json</code> 为种子基线需求清单，表单不写入。写入失败时暂存为浏览器本地草稿。</span>
       </div>
     </form>
   </section>
@@ -281,7 +318,7 @@
         <li><b>改造前基线</b>：基于最新 main 分支代码，记录原型 / 需求现状快照。</li>
         <li><b>改造后理解</b>：结合改造结果回填的规范描述，包含目标、边界、方案、差异与影响。</li>
         <li><b>版本回溯</b>：每条记录绑定提交号，支持按项目、类型、状态检索演进链路。</li>
-        <li><b>持久化</b>：登记条目写入 <code>data/manual_increments.json</code>，并按 id 同步全量清单 <code>data/requirements.json</code>；接口不可用时降级为浏览器本地草稿。</li>
+        <li><b>持久化分工</b>：表单登记条目只写入 <code>data/manual_increments.json</code>；<code>data/requirements.json</code> 仅收录种子 / 正式基线需求，不记录表单增量。接口不可用时降级为浏览器本地草稿。</li>
         <li><b>代码归属</b>：源码托管于 <a href="https://github.com/neuraforge-cn" target="_blank" rel="noopener">github.com/neuraforge-cn</a> 的 <code>requirement-increment-analysis</code> 仓库；静态资源通过 MCP 服务 <code>model-site-monitor</code> 发布。</li>
       </ul>
       <p>标准闭环：MCP 拉取最新 main → 登记原始需求 → 改造原型 / 需求 → 回填全面理解 → 提交仓库 → MCP 重新发布。</p>
@@ -322,7 +359,7 @@ const STORE_KEY = 'ria-records-v2';
 const PROJECT_NAME = 'requirement-increment-analysis';
 const MCP_JSON_ENDPOINT = '/mcp/json';
 const DATA_MANUAL = 'data/manual_increments.json';
-const DATA_REQ = 'data/requirements.json';
+/* data/requirements.json 为种子 / 正式基线需求只读镜像，表单不写入；见「数据来源」说明。 */
 function dataUrl(name){ return new URL('data/'+name, document.baseURI).href; }
 
 /* 来源标记：seed=种子基线（已入库），manual=手动增量（已入库镜像），draft=浏览器本地草稿（尚未入库） */
@@ -573,9 +610,7 @@ async function registerItem(){
     if(idx>=0) manual[idx]=record; else manual.push(record);
     // 2) 整文件覆盖写回 data/manual_increments.json：保留原有顶层元数据，仅替换 records
     await writeJson(DATA_MANUAL, { ...manualDoc, records:manual });
-    // 3) 同步全量需求清单 data/requirements.json（按 id 去重 upsert）
-    await upsertRequirement(record);
-    // 4) 刷新内存基线并清理同 id 本地草稿
+    // 3) 刷新内存基线并清理同 id 本地草稿
     MANUAL.length=0; manual.forEach(x=>MANUAL.push({...x, source:'manual'}));
     removeLocalDraft(id);
     ['r-raw','r-before','r-after','r-files','r-version','r-owner','r-note'].forEach(k=>$(k).value='');
@@ -594,20 +629,6 @@ async function registerItem(){
   }
 }
 
-async function upsertRequirement(rec){
-  // 覆盖写入前必须先 GET 全量清单；读不到则中止，避免用局部数据覆盖服务端
-  let reqDoc;
-  try{ reqDoc = await fetchJson(dataUrl('requirements.json')); }
-  catch(e){ throw new Error('无法读取全量需求清单，已中止写入'); }
-  const reqs = Array.isArray(reqDoc.requirements)?reqDoc.requirements:[];
-  const entry={ id:rec.id, projectKey:rec.projectKey, rawReq:rec.rawReq, changeType:rec.changeType,
-    status:rec.status, priority:rec.priority, source:'manual', versionTag:rec.versionTag||'',
-    owner:rec.owner||'', createdAt:rec.createdAt||'' };
-  const i=reqs.findIndex(x=>x.id===rec.id);
-  if(i>=0) reqs[i]=entry; else reqs.push(entry);
-  await writeJson(DATA_REQ, { ...reqDoc, requirements:reqs, generatedAt:new Date().toISOString() });
-}
-
 function buildExport(){
   const records = allRecords().map(r=>({...r, githubRef:r.githubRef||{repo:REPO,branch:BRANCH,baseCommit:BASE_COMMIT}}));
   return { repo:REPO, branch:BRANCH, exportedAt:new Date().toISOString(), projects:PROJECTS, records };
@@ -622,12 +643,13 @@ function buildManualIncrements(){
   return { repo:REPO, branch:BRANCH, source:'manual', records };
 }
 
-/* 全量需求文件（data/requirements.json）：聚合种子与手动增量，含类型与完成状态 */
+/* 全量需求文件（data/requirements.json）：仅收录种子 / 正式基线需求（SEED），
+   不收录表单登记的手动增量；手动增量只进 manual_increments.json。 */
 function buildRequirements(){
-  const requirements = allRecords().map(r=>({
+  const requirements = SEED.map(r=>({
     id:r.id, projectKey:r.projectKey, rawReq:r.rawReq,
     changeType:r.changeType, status:r.status, priority:r.priority,
-    source:r.source||'seed', versionTag:r.versionTag||'', owner:r.owner||'', createdAt:r.createdAt||''
+    source:'seed', versionTag:r.versionTag||'', owner:r.owner||'', createdAt:r.createdAt||''
   }));
   return { repo:REPO, branch:BRANCH, generatedAt:new Date().toISOString(), requirements };
 }
