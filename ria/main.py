@@ -70,6 +70,7 @@ async def api_write_json(request: Request) -> JSONResponse:
 
 
 @app.get("/")
+@app.get("/index.html")
 def index() -> FileResponse:
     return FileResponse(INDEX_FILE)
 
