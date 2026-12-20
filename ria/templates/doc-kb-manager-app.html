@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>研发文档与知识库优化平台 · 研发应用</title>
+<style>
+  :root{ --bg:#0f1620; --panel:#17212e; --panel-2:#1e2a3a; --line:#2c3a4d; --text:#e6edf3; --muted:#9db1c5; --accent:#2dd4bf; --accent-2:#38bdf8; --chip:#223044; --radius:12px; --danger:#f87171; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;font-size:15px}
+  a{color:var(--accent-2);text-decoration:none}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  header.top{border-bottom:1px solid var(--line);padding:22px 0 18px}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:24px}
+  .subtitle,.muted{color:var(--muted)}
+  .top-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  nav.tabs{border-bottom:1px solid var(--line);background:#121b26}
+  .tab-list{display:flex;gap:4px;flex-wrap:wrap}
+  .tab-btn{background:none;border:0;color:var(--muted);padding:14px 18px;font-size:15px;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+  main{padding:22px 0 60px}
+  .view{display:none} .view.active{display:block}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:20px}
+  .stat,.panel,.card,.queue-item,.history-item{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .stat .num{font-size:26px;font-weight:700}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+  .toolbar input,.toolbar select,.field input,.field select,.field textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-family:inherit}
+  .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;font-family:inherit}
+  .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+  .doc-list,.kb-grid,.queue,.history{display:grid;gap:12px}
+  .doc-list,.kb-grid{grid-template-columns:repeat(auto-fill,minmax(280px,1fr))}
+  .hint{color:var(--danger);font-size:12px;min-height:16px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .empty{color:var(--muted);text-align:center;padding:28px 0}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <div>
+      <div class="kicker">业务项目研发应用 · doc-kb-manager</div>
+      <h1>研发文档与知识库优化平台 · 研发应用</h1>
+      <p class="subtitle">启动研发后，文档、知识、扫描与采纳都走同域 FastAPI 接口，数据按技术选型写入 JSON 文件或仅保留在当前进程。</p>
+    </div>
+    <a href="../../../">返回管理台</a>
+  </div>
+</header>
+<nav class="tabs"><div class="wrap tab-list">
+  <button class="tab-btn active" data-view="workbench" type="button">优化工作台</button>
+  <button class="tab-btn" data-view="docs" type="button">文档库</button>
+  <button class="tab-btn" data-view="kb" type="button">知识库</button>
+  <button class="tab-btn" data-view="history" type="button">更新记录</button>
+</div></nav>
+<main class="wrap">
+  <div class="stats" id="stats"></div>
+  <section class="view active" id="view-workbench">
+    <div class="toolbar"><button class="btn" id="btn-scan" type="button">按知识库扫描优化</button><span class="muted" id="scan-meta">尚未扫描</span></div>
+    <div class="panel"><h3>待处理建议</h3><div class="queue" id="queue"></div></div>
+  </section>
+  <section class="view" id="view-docs">
+    <div class="toolbar">
+      <input id="doc-search" placeholder="请输入文档名称">
+      <button class="btn" id="btn-add-doc" type="button">新增文档</button>
+    </div>
+    <div class="doc-list" id="doc-list"></div>
+    <div class="panel" id="doc-form" hidden>
+      <div class="field"><label>文档名称</label><input id="doc-title" placeholder="请输入文档名称"><div class="hint" id="err-doc-title"></div></div>
+      <div class="field"><label>类型</label><select id="doc-type"><option value="">请选择类型</option><option>需求</option><option>设计</option><option>接口</option><option>运维</option><option>规范</option><option>流程</option></select></div>
+      <div class="field"><label>摘要</label><input id="doc-desc" placeholder="请输入摘要"></div>
+      <div class="field"><label>正文</label><textarea id="doc-body" placeholder="请输入正文"></textarea></div>
+      <button class="btn" id="btn-save-doc" type="button">保存文档</button>
+    </div>
+  </section>
+  <section class="view" id="view-kb">
+    <div class="toolbar"><button class="btn" id="btn-add-kb" type="button">新增知识条目</button></div>
+    <div class="kb-grid" id="kb-list"></div>
+    <div class="panel" id="kb-form" hidden>
+      <div class="field"><label>知识标题</label><input id="kb-title" placeholder="请输入知识标题"><div class="hint" id="err-kb-title"></div></div>
+      <div class="field"><label>分类</label><input id="kb-cat" placeholder="请输入分类"></div>
+      <div class="field"><label>要点</label><textarea id="kb-points" placeholder="请输入要点"></textarea></div>
+      <button class="btn" id="btn-save-kb" type="button">保存知识条目</button>
+    </div>
+  </section>
+  <section class="view" id="view-history"><div class="history" id="history-list"></div></section>
+</main>
+<script>
+function $(id){ return document.getElementById(id); }
+function appUrl(path){ return new URL(path, document.baseURI).href; }
+function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+let workspace = { docs:[], kb:[], history:[], lastScanAt:'' };
+async function request(path, options){
+  const response = await fetch(appUrl(path), options);
+  let payload = {};
+  try{ payload = await response.json(); }catch(e){}
+  if(!response.ok || (payload.code && payload.code !== 0)) throw new Error(payload.message || ('HTTP '+response.status));
+  return payload.data !== undefined ? payload.data : payload;
+}
+function switchView(name){
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view===name));
+  document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id==='view-'+name));
+}
+function openSuggestions(){
+  const rows=[];
+  (workspace.docs||[]).forEach(doc => (doc.suggestions||[]).forEach(sug => rows.push({doc, sug})));
+  return rows;
+}
+function render(){
+  const docs = workspace.docs || [];
+  const kb = workspace.kb || [];
+  const open = openSuggestions();
+  $('stats').innerHTML = `
+    <div class="stat"><div class="num">${docs.length}</div><div class="muted">文档总数</div></div>
+    <div class="stat"><div class="num">${docs.filter(d=>d.status!=='fresh').length}</div><div class="muted">待优化文档</div></div>
+    <div class="stat"><div class="num">${open.length}</div><div class="muted">待处理建议</div></div>
+    <div class="stat"><div class="num">${kb.length}</div><div class="muted">知识条目</div></div>`;
+  $('scan-meta').textContent = workspace.lastScanAt ? ('最近扫描：' + workspace.lastScanAt) : '尚未扫描';
+  $('queue').innerHTML = open.map(({doc,sug}, index)=>`
+    <div class="queue-item">
+      <div><b>${escapeHtml(doc.title)}</b> · ${escapeHtml(sug.title)}<div class="muted">${escapeHtml(sug.desc)}</div></div>
+      <button class="btn" data-adopt="${index}" type="button">采纳建议</button>
+    </div>`).join('') || '<div class="empty">当前没有待处理建议。</div>';
+  const q = $('doc-search').value.trim();
+  $('doc-list').innerHTML = docs.filter(doc => !q || String(doc.title).includes(q)).map(doc => `
+    <div class="card"><b>${escapeHtml(doc.title)}</b><div class="muted">${escapeHtml(doc.desc||'')}</div><div class="muted">${escapeHtml(doc.status||'')} · ${escapeHtml(doc.updatedAt||'')}</div></div>`).join('') || '<div class="empty">没有匹配的文档。</div>';
+  $('kb-list').innerHTML = kb.map(item => `<div class="card"><b>${escapeHtml(item.title)}</b><div class="muted">${escapeHtml(item.points||'')}</div></div>`).join('') || '<div class="empty">暂无知识条目。</div>';
+  $('history-list').innerHTML = (workspace.history||[]).map(item => `<div class="history-item"><div class="muted">${escapeHtml(item.at)} · ${escapeHtml(item.action)}</div>${escapeHtml(item.detail)}</div>`).join('') || '<div class="empty">暂无更新记录。</div>';
+}
+async function reload(){
+  workspace = await request('../api/dockb/workspace');
+  render();
+}
+document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', ()=>switchView(btn.dataset.view)));
+$('btn-scan').addEventListener('click', async ()=>{ workspace = await request('../api/dockb/scan', {method:'POST'}); render(); });
+$('queue').addEventListener('click', async e=>{
+  const btn = e.target.closest('[data-adopt]');
+  if(!btn) return;
+  const row = openSuggestions()[+btn.dataset.adopt];
+  if(!row) return;
+  workspace = await request('../api/dockb/adopt', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ docId: row.doc.id, title: row.sug.title }) });
+  render();
+});
+$('doc-search').addEventListener('input', render);
+$('btn-add-doc').addEventListener('click', ()=>{ $('doc-form').hidden = false; });
+$('btn-save-doc').addEventListener('click', async ()=>{
+  const title = $('doc-title').value.trim();
+  $('err-doc-title').textContent = title ? '' : '请输入文档名称';
+  if(!title) return;
+  workspace = await request('../api/dockb/docs', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ title, type:$('doc-type').value, desc:$('doc-desc').value.trim(), body:$('doc-body').value.trim() }) });
+  $('doc-form').hidden = true;
+  render();
+});
+$('btn-add-kb').addEventListener('click', ()=>{ $('kb-form').hidden = false; });
+$('btn-save-kb').addEventListener('click', async ()=>{
+  const title = $('kb-title').value.trim();
+  $('err-kb-title').textContent = title ? '' : '请输入知识标题';
+  if(!title) return;
+  workspace = await request('../api/dockb/kb', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ title, cat:$('kb-cat').value.trim(), points:$('kb-points').value.trim() }) });
+  $('kb-form').hidden = true;
+  render();
+});
+reload().catch(err => { $('scan-meta').textContent = err.message || '研发应用加载失败'; });
+</script>
+</body>
+</html>

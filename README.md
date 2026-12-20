@@ -18,11 +18,13 @@
 8. **发布**：调用 MCP `deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
 9. **发布后同步本地分支**：`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则自动快进同步，再做线上复核。
 
-> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、4 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
+> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、5 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
 
 ## 功能
 
 - **多项目管理**：项目作为逻辑条目隔离，各有独立原型路径、负责人与基线提交。
+- **启动研发**：项目状态分为原型阶段、启动研发、已交付；启动前需完成技术选型，启动后生成可运行研发应用。
+- **技术选型**：可选原生 HTML/JS、无独立后端或 Python FastAPI，以及浏览器本地或 JSON 文件存储。
 - **三段式记录**：原始需求（原文）→ 改造前基线快照 → 改造后全面理解。
 - **统计分析**：增量类型、状态、各项目记录数分布，以及待处理 / P0 风险条目汇总。
 - **筛选检索**：按项目、类型、状态过滤，支持关键词搜索原始描述 / 理解 / 备注。
@@ -39,6 +41,9 @@ requirement-increment-analysis/
 ├── ria/                             # FastAPI 应用与 JSON 存储
 │   ├── main.py                      # 路由与页面入口
 │   ├── service.py                   # 清单聚合、登记校验与编号分配
+│   ├── develop.py                   # 项目状态、技术选型与研发应用生成
+│   ├── apps/                        # 启动研发后的业务接口
+│   ├── templates/                   # 研发应用页面模板
 │   └── store.py                     # JSON 读取与原子写入
 ├── index.html                       # 管理台页面（原生 JS，启动后从 /api/bootstrap 加载数据）
 ├── data/
@@ -46,7 +51,8 @@ requirement-increment-analysis/
 │   ├── records.json                 # 种子增量记录
 │   ├── manual_increments.json       # 手动登记增量文件（表单登记条目）
 │   ├── requirements.json            # 全量需求清单（需求 + 类型 + 完成状态 + 来源）
-│   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
+│   ├── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
+│   └── tech_catalog.json            # 技术选型目录
 ├── projects/
 │   ├── logo-generator/index.html     # Logo 自动生成软件原型
 │   └── doc-kb-manager/index.html    # 研发文档与知识库优化平台原型

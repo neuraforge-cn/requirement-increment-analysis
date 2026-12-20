@@ -1,0 +1,196 @@
+"""Project lifecycle, technology selection, and app scaffolding."""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any
+
+from ria.store import (
+    StoreError,
+    prototype_file,
+    read_json,
+    read_project_text,
+    write_internal_json,
+    write_lock,
+    write_project_json,
+    write_project_text,
+)
+
+PROJECT_STATUSES = {"prototype", "developing", "delivered"}
+STATUS_LABELS = {
+    "prototype": "原型阶段",
+    "developing": "启动研发",
+    "delivered": "已交付",
+    "active": "原型阶段",
+}
+TEMPLATE_DIR_NAME = "templates"
+
+
+def normalize_status(status: str) -> str:
+    value = (status or "").strip() or "prototype"
+    if value == "active":
+        return "prototype"
+    if value not in PROJECT_STATUSES:
+        return "prototype"
+    return value
+
+
+def tech_catalog() -> dict[str, Any]:
+    return read_json("data/tech_catalog.json")
+
+
+def _catalog_ids(catalog: dict[str, Any], field: str) -> set[str]:
+    return {str(item.get("id")) for item in catalog.get(field) or [] if isinstance(item, dict)}
+
+
+def _projects_doc() -> dict[str, Any]:
+    doc = read_json("data/projects.json")
+    if not isinstance(doc, dict):
+        raise StoreError("数据文件无法解析")
+    projects = []
+    for item in doc.get("projects") or []:
+        if not isinstance(item, dict):
+            continue
+        project = dict(item)
+        project["status"] = normalize_status(str(project.get("status") or ""))
+        project.setdefault("techSelection", None)
+        project.setdefault("app", "")
+        project.setdefault("startedAt", "")
+        projects.append(project)
+    doc["projects"] = projects
+    return doc
+
+
+def list_projects() -> list[dict[str, Any]]:
+    return list(_projects_doc().get("projects") or [])
+
+
+def get_project(project_key: str) -> dict[str, Any]:
+    key = (project_key or "").strip()
+    for item in list_projects():
+        if item.get("key") == key:
+            return item
+    raise StoreError("归属项目不存在", 404)
+
+
+def _save_projects(doc: dict[str, Any]) -> dict[str, Any]:
+    written = write_internal_json("data/projects.json", doc)
+    return written["content"]
+
+
+def validate_tech_selection(payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise StoreError("请完成技术选型")
+    catalog = tech_catalog()
+    frontend = str(payload.get("frontend") or "").strip()
+    backend = str(payload.get("backend") or "").strip()
+    storage = str(payload.get("storage") or "").strip()
+    if frontend not in _catalog_ids(catalog, "frontend"):
+        raise StoreError("请选择前端技术")
+    if backend not in _catalog_ids(catalog, "backend"):
+        raise StoreError("请选择后端技术")
+    if storage not in _catalog_ids(catalog, "storage"):
+        raise StoreError("请选择存储方式")
+    if storage == "json" and backend != "fastapi":
+        raise StoreError("JSON 文件存储需要同时选择 Python FastAPI")
+    return {
+        "frontend": frontend,
+        "backend": backend,
+        "storage": storage,
+        "note": str(payload.get("note") or "").strip(),
+        "selectedAt": date.today().isoformat(),
+    }
+
+
+def save_tech_selection(project_key: str, payload: dict[str, Any]) -> dict[str, Any]:
+    with write_lock():
+        doc = _projects_doc()
+        selection = validate_tech_selection(payload)
+        found = False
+        for item in doc["projects"]:
+            if item.get("key") == project_key:
+                if normalize_status(str(item.get("status") or "")) == "delivered":
+                    raise StoreError("已交付项目不能再改技术选型")
+                item["techSelection"] = selection
+                item["updatedAt"] = date.today().isoformat()
+                found = True
+                break
+        if not found:
+            raise StoreError("归属项目不存在", 404)
+        saved = _save_projects(doc)
+        return {"project": get_project(project_key), "projects": saved}
+
+
+def _template_text(name: str) -> str:
+    from ria.store import ROOT
+
+    path = ROOT / "ria" / TEMPLATE_DIR_NAME / name
+    if not path.is_file():
+        raise StoreError("研发应用模板不存在", 500)
+    return path.read_text(encoding="utf-8")
+
+
+def scaffold_app(project: dict[str, Any]) -> str:
+    key = str(project.get("key") or "")
+    selection = project.get("techSelection") if isinstance(project.get("techSelection"), dict) else {}
+    backend = str(selection.get("backend") or "")
+    if backend == "fastapi":
+        template = {
+            "logo-generator": "logo-generator-app.html",
+            "doc-kb-manager": "doc-kb-manager-app.html",
+        }.get(key)
+        if not template:
+            raise StoreError("当前项目尚未提供对应研发模板")
+        html = _template_text(template)
+    else:
+        html = prototype_file(key).read_text(encoding="utf-8")
+        html = html.replace("· 原型", "· 研发应用").replace("原型页", "研发应用")
+        html = html.replace("业务项目原型", "业务项目研发应用")
+    write_project_text(key, "app/index.html", html)
+    persist = str(selection.get("storage") or "") == "json"
+    if persist and key == "logo-generator":
+        write_project_json(key, "data/logo_history.json", {"records": []})
+    if persist and key == "doc-kb-manager":
+        from ria.apps.dockb import load_workspace
+
+        load_workspace(persist=True)
+    return f"projects/{key}/app/index.html"
+
+
+def start_development(project_key: str) -> dict[str, Any]:
+    with write_lock():
+        doc = _projects_doc()
+        target = None
+        for item in doc["projects"]:
+            if item.get("key") == project_key:
+                target = item
+                break
+        if target is None:
+            raise StoreError("归属项目不存在", 404)
+        status = normalize_status(str(target.get("status") or ""))
+        if status == "delivered":
+            raise StoreError("已交付项目不能重新启动研发")
+        selection = target.get("techSelection")
+        if not isinstance(selection, dict) or not selection.get("frontend"):
+            raise StoreError("请先完成技术选型")
+        validate_tech_selection(selection)
+        target["status"] = "developing"
+        target["startedAt"] = target.get("startedAt") or date.today().isoformat()
+        target["updatedAt"] = date.today().isoformat()
+        target["app"] = scaffold_app(target)
+        saved = _save_projects(doc)
+        return {"project": get_project(project_key), "projects": saved}
+
+
+def require_developing(project_key: str) -> dict[str, Any]:
+    project = get_project(project_key)
+    if normalize_status(str(project.get("status") or "")) not in {"developing", "delivered"}:
+        raise StoreError("请先启动研发", 409)
+    if not project.get("app"):
+        raise StoreError("研发应用尚未生成", 404)
+    return project
+
+
+def read_app_html(project_key: str) -> str:
+    require_developing(project_key)
+    return read_project_text(project_key, "app/index.html")

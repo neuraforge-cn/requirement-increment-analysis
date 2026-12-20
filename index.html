@@ -119,7 +119,11 @@
   .toast{position:fixed;right:20px;bottom:20px;z-index:60;display:none;max-width:360px;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.28)}
   .toast.show{display:block}
   .proj{cursor:pointer}
-  .proj a{cursor:pointer}
+  .proj a,.proj button{cursor:pointer}
+  .proj-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .badge.st-prototype{background:rgba(56,189,248,.15);color:var(--accent-2)}
+  .badge.st-developing{background:rgba(45,212,191,.15);color:var(--accent)}
+  .badge.st-delivered{background:rgba(52,211,153,.15);color:var(--ok)}
   .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
   .btn.danger{background:rgba(239,68,68,.15);color:var(--danger)}
   .form-actions .hint{color:var(--muted);font-size:13px}
@@ -296,7 +300,7 @@
     <div class="panel">
       <h3>各项目基线</h3>
       <table class="baseline-table">
-        <thead><tr><th>项目</th><th>负责人</th><th>原型路径</th><th>基线提交</th><th>最近更新</th></tr></thead>
+        <thead><tr><th>项目</th><th>负责人</th><th>状态</th><th>技术选型</th><th>原型 / 研发应用</th><th>基线提交</th><th>最近更新</th></tr></thead>
         <tbody id="baseline-rows"></tbody>
       </table>
     </div>
@@ -306,7 +310,7 @@
   <section class="view about" id="view-about">
     <div class="panel">
       <h3>站点说明</h3>
-      <p>本站点是「需求管理与原型设计」的多项目管理台，由 Python 工程提供页面与数据接口。清单从 <code>/api/bootstrap</code> 读取，登记条目通过 <code>POST /api/increments</code> 写入 <code>data/manual_increments.json</code>。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
+      <p>本站点是「需求管理与原型设计」的多项目管理台，由 Python 工程提供页面与数据接口。清单从 <code>/api/bootstrap</code> 读取，登记条目通过 <code>POST /api/increments</code> 写入 <code>data/manual_increments.json</code>。项目可先完成技术选型，再进入「启动研发」状态，随后按选型把原型落成可运行应用。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
       <ul>
         <li><b>原始需求</b>：登记时逐字保留用户原始描述，后续理解与改造均以此为准。</li>
         <li><b>改造前基线</b>：基于最新 main 分支代码，记录原型 / 需求现状快照。</li>
@@ -366,6 +370,23 @@
     <p>需求增量更新与分析 · 单仓库多项目管理台 · 数据用于内部版本演进梳理，关键口径请结合仓库最新代码复核。</p>
   </div>
 </footer>
+<div class="modal-mask" id="tech-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="tech-modal-title">
+    <div class="modal-head">
+      <h3 id="tech-modal-title">技术选型</h3>
+      <button class="modal-close" id="tech-modal-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <p class="src-note" id="tech-modal-note">选型范围限定为当前 Python 发布运行时可直接托管的技术。</p>
+    <div class="form-field"><label for="tech-frontend">前端</label><select id="tech-frontend"></select><div class="err" id="err-tech-frontend"></div></div>
+    <div class="form-field"><label for="tech-backend">后端</label><select id="tech-backend"></select><div class="err" id="err-tech-backend"></div></div>
+    <div class="form-field"><label for="tech-storage">存储</label><select id="tech-storage"></select><div class="err" id="err-tech-storage"></div></div>
+    <div class="form-field"><label for="tech-note">选型说明</label><textarea id="tech-note" placeholder="请输入选型说明"></textarea></div>
+    <div class="form-actions">
+      <button class="btn" id="btn-save-tech" type="button">保存选型</button>
+      <button class="btn ghost" id="btn-cancel-tech" type="button">取消</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -410,6 +431,14 @@ const SRC_META = {
 
 /* ==================== 项目（逻辑条目，单仓库内维护） ==================== */
 const PROJECTS = [];
+const PROJECT_STATUS_META = {
+  prototype: { label:'原型阶段', cls:'st-prototype' },
+  developing: { label:'启动研发', cls:'st-developing' },
+  delivered: { label:'已交付', cls:'st-delivered' },
+  active: { label:'原型阶段', cls:'st-prototype' }
+};
+let TECH_CATALOG = { frontend:[], backend:[], storage:[], recommended:{} };
+let TECH_PROJECT_KEY = '';
 
 /* ==================== 增量记录（种子数据集） ====================
    rawReq        原始需求原文（不改写）
@@ -448,6 +477,7 @@ async function loadServerData(){
   MANUAL.length = 0;
   const manualRecords = boot.manual && Array.isArray(boot.manual.records) ? boot.manual.records : [];
   manualRecords.forEach(x=>MANUAL.push({...x, source:'manual'}));
+  TECH_CATALOG = boot.techCatalog || TECH_CATALOG;
   if(boot.cache && boot.cache.cachedCommit){
     HEAD_COMMIT = boot.cache.cachedCommit;
     BASE_COMMIT = boot.cache.cachedCommit;
@@ -523,17 +553,28 @@ function renderSummary(records){
   $('summary-cards').innerHTML = cards.map(c=>`<div class="card ${c.cls}"><div class="num">${c.num}</div><div class="lbl">${c.lbl}</div></div>`).join('');
 }
 
+function projectStatus(p){
+  return PROJECT_STATUS_META[p.status] || PROJECT_STATUS_META.prototype;
+}
+function techLabel(selection){
+  if(!selection || !selection.frontend) return '未选型';
+  const nameOf=(list,id)=>((list||[]).find(x=>x.id===id)||{}).name || id;
+  return [nameOf(TECH_CATALOG.frontend, selection.frontend), nameOf(TECH_CATALOG.backend, selection.backend), nameOf(TECH_CATALOG.storage, selection.storage)].join(' / ');
+}
 function renderProjects(records){
   $('proj-grid').innerHTML = PROJECTS.map(p=>{
     const rs = records.filter(r=>r.projectKey===p.key);
     const done = rs.filter(r=>r.status==='completed').length;
+    const st = projectStatus(p);
+    const appLink = (p.status==='developing' || p.status==='delivered') && p.app
+      ? `<a class="badge" href="${escapeHtml(p.app)}">研发应用</a>` : '';
     return `<div class="proj" data-project="${escapeHtml(p.key)}" tabindex="0" role="button" aria-label="查看${escapeHtml(p.name)}的增量清单">
       <div class="proj-head">
         <div>
           <div class="proj-name">${escapeHtml(p.name)}</div>
           <div class="proj-desc">${escapeHtml(p.desc)}</div>
         </div>
-        <span class="badge">${escapeHtml(p.category)}</span>
+        <span class="badge ${st.cls}">${st.label}</span>
       </div>
       <div class="proj-stats">
         <span><b>${rs.length}</b> 条增量</span>
@@ -541,9 +582,16 @@ function renderProjects(records){
         <span>负责人：${escapeHtml(p.owner)}</span>
       </div>
       <div class="proj-meta">
+        <span class="badge">${escapeHtml(p.category)}</span>
         <a class="badge" href="${escapeHtml(p.prototype)}">原型页面</a>
+        ${appLink}
         <span class="badge">基线 ${p.baselineCommit.slice(0,7)}</span>
         <span class="badge">更新于 ${p.updatedAt}</span>
+      </div>
+      <div class="proj-meta"><span class="badge">${escapeHtml(techLabel(p.techSelection))}</span></div>
+      <div class="proj-actions">
+        <button class="btn ghost" type="button" data-tech="${escapeHtml(p.key)}">技术选型</button>
+        <button class="btn" type="button" data-start="${escapeHtml(p.key)}" ${p.status==='developing'||p.status==='delivered'?'disabled':''}>${p.status==='developing'?'已启动研发':(p.status==='delivered'?'已交付':'启动研发')}</button>
       </div>
     </div>`;
   }).join('');
@@ -671,7 +719,9 @@ function renderBaseline(){
     <tr>
       <td>${escapeHtml(p.name)}</td>
       <td>${escapeHtml(p.owner)}</td>
-      <td><code>${escapeHtml(p.prototype)}</code></td>
+      <td>${escapeHtml(projectStatus(p).label)}</td>
+      <td>${escapeHtml(techLabel(p.techSelection))}</td>
+      <td><code>${escapeHtml(p.app || p.prototype)}</code></td>
       <td><code>${p.baselineCommit.slice(0,7)}</code></td>
       <td>${p.updatedAt}</td>
     </tr>`).join('');
@@ -848,8 +898,75 @@ function bindFilters(){
   ['search','f-project','f-type','f-status'].forEach(id=>{ $(id).addEventListener('input',renderList); $(id).addEventListener('change',renderList); });
   $('btn-reset-filter').addEventListener('click', resetFilters);
 }
+function fillTechSelect(id, items, placeholder){
+  const sel = $(id);
+  sel.innerHTML = `<option value="">${placeholder}</option>` + (items||[]).map(item=>`<option value="${escapeHtml(item.id)}">${escapeHtml(item.name)}</option>`).join('');
+}
+function openTechModal(projectKey){
+  const project = projectByKey(projectKey);
+  TECH_PROJECT_KEY = projectKey;
+  fillTechSelect('tech-frontend', TECH_CATALOG.frontend, '请选择前端技术');
+  fillTechSelect('tech-backend', TECH_CATALOG.backend, '请选择后端技术');
+  fillTechSelect('tech-storage', TECH_CATALOG.storage, '请选择存储方式');
+  const current = project.techSelection || (TECH_CATALOG.recommended||{})[projectKey] || {};
+  $('tech-frontend').value = current.frontend || '';
+  $('tech-backend').value = current.backend || '';
+  $('tech-storage').value = current.storage || '';
+  $('tech-note').value = current.note || '';
+  $('tech-modal-title').textContent = '技术选型 · ' + (project.name || projectKey);
+  $('err-tech-frontend').textContent = '';
+  $('err-tech-backend').textContent = '';
+  $('err-tech-storage').textContent = '';
+  $('tech-modal').hidden = false;
+}
+function closeTechModal(){ $('tech-modal').hidden = true; TECH_PROJECT_KEY = ''; }
+async function saveTechSelection(){
+  const payload = {
+    frontend: $('tech-frontend').value,
+    backend: $('tech-backend').value,
+    storage: $('tech-storage').value,
+    note: $('tech-note').value.trim()
+  };
+  $('err-tech-frontend').textContent = payload.frontend ? '' : '请选择前端技术';
+  $('err-tech-backend').textContent = payload.backend ? '' : '请选择后端技术';
+  $('err-tech-storage').textContent = payload.storage ? '' : '请选择存储方式';
+  if(!payload.frontend || !payload.backend || !payload.storage) return;
+  try{
+    const r = await fetch(appUrl('api/projects/'+TECH_PROJECT_KEY+'/tech-selection'), {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    let j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok || j.code!==0) throw new Error(j.message || ('HTTP '+r.status));
+    await loadServerData();
+    refreshAll();
+    closeTechModal();
+    showToast('技术选型已保存');
+  }catch(err){
+    showToast(err.message || '技术选型保存失败');
+  }
+}
+async function startProjectDev(projectKey){
+  const project = projectByKey(projectKey);
+  if(!project.techSelection || !project.techSelection.frontend){
+    openTechModal(projectKey);
+    showToast('请先完成技术选型');
+    return;
+  }
+  try{
+    const r = await fetch(appUrl('api/projects/'+projectKey+'/start-dev'), {method:'POST'});
+    let j={}; try{ j=await r.json(); }catch(e){}
+    if(!r.ok || j.code!==0) throw new Error(j.message || ('HTTP '+r.status));
+    await loadServerData();
+    refreshAll();
+    showToast((project.name || projectKey) + ' 已启动研发');
+  }catch(err){
+    showToast(err.message || '启动研发失败');
+  }
+}
 function bindProjectCards(){
   $('proj-grid').addEventListener('click', e=>{
+    const techBtn = e.target.closest('[data-tech]');
+    if(techBtn){ e.preventDefault(); openTechModal(techBtn.dataset.tech); return; }
+    const startBtn = e.target.closest('[data-start]');
+    if(startBtn){ e.preventDefault(); if(!startBtn.disabled) startProjectDev(startBtn.dataset.start); return; }
     if(e.target.closest('a')) return;
     const card = e.target.closest('.proj');
     if(card) openProjectList(card.dataset.project);
@@ -872,9 +989,16 @@ function bindSrcModal(){
   mask.addEventListener('click',e=>{ if(e.target===mask) close(); });
   document.addEventListener('keydown',e=>{ if(e.key==='Escape' && !mask.hidden) close(); });
 }
+function bindTechModal(){
+  $('tech-modal-close').addEventListener('click', closeTechModal);
+  $('btn-cancel-tech').addEventListener('click', closeTechModal);
+  $('btn-save-tech').addEventListener('click', saveTechSelection);
+  $('tech-modal').addEventListener('click', e=>{ if(e.target===$('tech-modal')) closeTechModal(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('tech-modal').hidden) closeTechModal(); });
+}
 
 (async function init(){
-  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards();
+  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards(); bindTechModal();
   $('btn-add').addEventListener('click',registerItem);
   $('btn-reset-form').addEventListener('click',resetForm);
   $('btn-export-json').addEventListener('click',exportJson);

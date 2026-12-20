@@ -112,6 +112,43 @@
         "branch": "app",
         "baseCommit": "21ef4d7ec2ca1be9ecb0288136b6c235bc4825dd"
       }
+    },
+    {
+      "id": "INC-005",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "我希望项目有启动研发的状态，启动后对原型进行实际代码开发，并支持进行技术选型",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.4",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20",
+      "beforeSummary": "业务项目只有原型页和 active 标记，管理台不能记录技术选型，也不能把项目推进到研发状态。原型仍是前端静态演示，启动后没有对应的可运行应用与接口。",
+      "afterSummary": "目标：让每个业务项目具备原型阶段、启动研发、已交付三种状态，并在启动研发前完成技术选型。落地方案：管理台提供技术选型弹窗和启动研发按钮；服务端校验选型后把项目写入 developing，并按选型生成 projects/<key>/app 研发应用。选型范围限定为当前 Python 运行时可托管的原生 HTML/JS、可选 FastAPI 与 JSON 存储。选择 FastAPI 后，Logo 生成与文档知识扫描走同域接口；选择无独立后端时，研发应用沿用原型交互。边界：不引入前端构建工具，不改原始需求原文，表单增量仍不写入 requirements.json。",
+      "impact": "扩展项目状态、技术选型与启动研发接口；管理台交互和两个业务项目的研发应用模板同步落地。",
+      "affectedFiles": [
+        "index.html",
+        "ria/main.py",
+        "ria/service.py",
+        "ria/store.py",
+        "ria/develop.py",
+        "ria/apps/logo.py",
+        "ria/apps/dockb.py",
+        "ria/templates/logo-generator-app.html",
+        "ria/templates/doc-kb-manager-app.html",
+        "data/projects.json",
+        "data/tech_catalog.json",
+        "data/records.json",
+        "data/requirements.json",
+        "README.md",
+        "AGENT.md"
+      ],
+      "note": "项目启动研发状态、技术选型与原型落地开发",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "app",
+        "baseCommit": "c363a81de73b9ca250741ce69a3dda18736d54ec"
+      }
     }
   ]
 }

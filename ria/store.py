@@ -19,8 +19,10 @@ READABLE_JSON = {
     "requirements.json",
     "manual_increments.json",
     "cache_meta.json",
+    "tech_catalog.json",
 }
 WRITABLE_JSON = {"manual_increments.json"}
+INTERNAL_WRITABLE_JSON = {"projects.json"}
 
 _WRITE_LOCK = threading.RLock()
 
@@ -60,9 +62,42 @@ def read_json(path: str) -> Any:
         raise StoreError("数据文件无法解析") from exc
 
 
+def _atomic_write_json(file_path: Path, payload: dict[str, Any]) -> bool:
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    created = not file_path.exists()
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{file_path.name}.", suffix=".tmp", dir=str(file_path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, file_path)
+    except Exception:
+        try:
+            os.remove(tmp_name)
+        except OSError:
+            pass
+        raise
+    return created
+
+
 def write_json(path: str, content: Any) -> dict[str, Any]:
     name = _safe_json_name(path)
     if name not in WRITABLE_JSON:
+        raise StoreError("请求参数不正确")
+    return _write_named_json(name, content, WRITABLE_JSON)
+
+
+def write_internal_json(path: str, content: Any) -> dict[str, Any]:
+    name = _safe_json_name(path)
+    if name not in INTERNAL_WRITABLE_JSON:
+        raise StoreError("请求参数不正确")
+    return _write_named_json(name, content, INTERNAL_WRITABLE_JSON)
+
+
+def _write_named_json(name: str, content: Any, allowed: set[str]) -> dict[str, Any]:
+    if name not in allowed:
         raise StoreError("请求参数不正确")
     if isinstance(content, str):
         try:
@@ -76,32 +111,83 @@ def write_json(path: str, content: Any) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise StoreError("请求参数不正确")
 
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
     file_path = DATA_DIR / name
-    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
     with _WRITE_LOCK:
-        created = not file_path.exists()
-        fd, tmp_name = tempfile.mkstemp(prefix=f".{name}.", suffix=".tmp", dir=str(DATA_DIR))
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-                handle.write(text)
-                handle.flush()
-                os.fsync(handle.fileno())
-            os.replace(tmp_name, file_path)
-        except Exception:
-            try:
-                os.remove(tmp_name)
-            except OSError:
-                pass
-            raise
+        created = _atomic_write_json(file_path, payload)
     return {"path": f"data/{name}", "created": created, "content": payload}
 
 
-def prototype_file(project_key: str) -> Path:
+def _safe_project_key(project_key: str) -> str:
     key = (project_key or "").strip()
     if not key or "/" in key or "\\" in key or ".." in key:
         raise StoreError("页面不存在", 404)
+    return key
+
+
+def project_dir(project_key: str) -> Path:
+    key = _safe_project_key(project_key)
+    path = (PROJECTS_DIR / key).resolve()
+    if PROJECTS_DIR.resolve() not in path.parents and path != PROJECTS_DIR.resolve():
+        raise StoreError("页面不存在", 404)
+    return path
+
+
+def _safe_project_relpath(project_key: str, relative: str) -> Path:
+    rel = (relative or "").replace("\\", "/").strip()
+    if not rel or rel.startswith("/") or ".." in rel or ".git" in rel:
+        raise StoreError("请求参数不正确")
+    base = project_dir(project_key)
+    file_path = (base / rel).resolve()
+    if base not in file_path.parents and file_path != base:
+        raise StoreError("请求参数不正确")
+    return file_path
+
+
+def read_project_json(project_key: str, relative: str) -> Any:
+    file_path = _safe_project_relpath(project_key, relative)
+    if not file_path.is_file():
+        raise StoreError("数据文件不存在", 404)
+    try:
+        return json.loads(file_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise StoreError("数据文件无法解析") from exc
+
+
+def write_project_json(project_key: str, relative: str, payload: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise StoreError("请求参数不正确")
+    file_path = _safe_project_relpath(project_key, relative)
+    with _WRITE_LOCK:
+        created = _atomic_write_json(file_path, payload)
+    return {"path": f"projects/{project_key}/{relative}", "created": created, "content": payload}
+
+
+def write_project_text(project_key: str, relative: str, text: str) -> Path:
+    file_path = _safe_project_relpath(project_key, relative)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    with _WRITE_LOCK:
+        file_path.write_text(text, encoding="utf-8", newline="\n")
+    return file_path
+
+
+def read_project_text(project_key: str, relative: str) -> str:
+    file_path = _safe_project_relpath(project_key, relative)
+    if not file_path.is_file():
+        raise StoreError("页面不存在", 404)
+    return file_path.read_text(encoding="utf-8")
+
+
+def prototype_file(project_key: str) -> Path:
+    key = _safe_project_key(project_key)
     file_path = (PROJECTS_DIR / key / "index.html").resolve()
     if PROJECTS_DIR.resolve() not in file_path.parents or not file_path.is_file():
         raise StoreError("页面不存在", 404)
+    return file_path
+
+
+def app_file(project_key: str) -> Path:
+    key = _safe_project_key(project_key)
+    file_path = (PROJECTS_DIR / key / "app" / "index.html").resolve()
+    if PROJECTS_DIR.resolve() not in file_path.parents or not file_path.is_file():
+        raise StoreError("研发应用尚未生成", 404)
     return file_path

@@ -10,7 +10,7 @@
 
 ## 1. 目标与产物
 
-- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。
+- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。项目可完成技术选型后进入启动研发状态，再按选型把原型落成可运行应用。
 - **站点产物**：Python Web 工程。`start.py` 启动 FastAPI，管理台页面为 `index.html`（原生 JS、无构建工具）；清单由 `/api/bootstrap` 与 `data/*.json` 提供，登记条目经 `POST /api/increments` 写入 `data/manual_increments.json`。
 - **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 的 `deploy_web_project` 覆盖发布为 Python Web 工程。写入任务开工前必须比较当前分支是否落后，落后则先同步最新代码；发布成功后若服务端向当前分支写入了新提交，必须再次检查本地分支是否落后，落后则自动同步。
 
@@ -51,9 +51,11 @@ requirement-increment-analysis/
 │   ├── records.json                 # 种子增量记录
 │   ├── manual_increments.json       # 手动登记增量文件（表单登记条目，已入库部分；见 3.4）
 │   ├── requirements.json            # 全量需求清单（仅种子/正式基线，不含表单手动增量；见 3.4）
-│   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
+│   ├── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
+│   └── tech_catalog.json            # 技术选型目录
 └── projects/
-    └── <project-key>/index.html    # 各项目独立原型页
+    ├── <project-key>/index.html    # 各项目独立原型页
+    └── <project-key>/app/index.html # 启动研发后生成的应用页
 ```
 
 ### 3.1 项目对象（`data/projects.json`，页面启动后加载）
@@ -64,7 +66,10 @@ requirement-increment-analysis/
 | `name` | 项目显示名 |
 | `category` | 分类标签（如「品牌设计」） |
 | `owner` | 负责人 / 团队 |
-| `status` | `active` 等 |
+| `status` | `prototype` 原型阶段 · `developing` 启动研发 · `delivered` 已交付；历史值 `active` 视为原型阶段 |
+| `techSelection` | 技术选型：`frontend` / `backend` / `storage` / `note` / `selectedAt`；未选型为 `null` |
+| `app` | 启动研发后生成的应用路径，形如 `projects/<key>/app/index.html` |
+| `startedAt` | 启动研发日期 `YYYY-MM-DD` |
 | `desc` | 一句话简介 |
 | `prototype` | 原型相对路径，形如 `projects/<key>/index.html` |
 | `baselineCommit` | 该项目当前分析所依据的基线提交号 |
@@ -132,7 +137,7 @@ requirement-increment-analysis/
 4. 同步后确认当前分支 `HEAD` 等于远端当前分支最新提交。未完成同步前，不要开始本次写入。只读查阅可不执行本步。
 
 ### 步骤 0.5 · 开工前拉取已发布增量（必做，避免基于旧本地清单工作）
-1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。
+1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。同时读取 `data/projects.json`，避免覆盖线上已保存的技术选型与启动研发状态。
 2. 将返回的 `content` 原样写回本地 `data/manual_increments.json`（规范缩进）；服务端可能存在表单已登记、但尚未随整包进入 GitHub 的条目，不能只看本地文件判定缺失。
 3. 按 `id` 比对本地手动增量与镜像：服务端新增条目补入；已存在条目先记录其 `status`（完成状态）等可变字段，供后续对齐。`rawReq` 原始需求不被覆盖改写。
 
@@ -277,7 +282,8 @@ requirement-increment-analysis/
 - **页面仍单文件**：管理台与各原型页保持一个 `.html`；CSS 写 `<style>`、JS 写 `<script>` 内联块，不拆 `.js` / `.css`，不引入前端构建工具。
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
-- **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。前端不持有 token。
+- **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`。前端不持有 token。
+- **启动研发**：未完成技术选型不能启动。启动后生成 `projects/<key>/app/`，选择 FastAPI 时业务接口挂在 `/projects/<key>/api/`。选型不得引入当前发布运行时无法托管的前端构建栈。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。
 

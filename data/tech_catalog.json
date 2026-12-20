@@ -1,0 +1,48 @@
+{
+  "repo": "neuraforge-cn/requirement-increment-analysis",
+  "branch": "app",
+  "note": "选型范围限定为当前 Python 发布运行时可直接托管的技术，不引入前端构建工具。",
+  "frontend": [
+    {
+      "id": "native-js",
+      "name": "原生 HTML/JS",
+      "note": "单文件页面，无构建，可由当前 Python 工程直接托管。"
+    }
+  ],
+  "backend": [
+    {
+      "id": "none",
+      "name": "无独立后端",
+      "note": "业务逻辑保留在浏览器，适合先把原型落成可运行前端应用。"
+    },
+    {
+      "id": "fastapi",
+      "name": "Python FastAPI",
+      "note": "接口挂到当前工程同域路径，启动研发后提供真实读写与计算。"
+    }
+  ],
+  "storage": [
+    {
+      "id": "memory",
+      "name": "浏览器本地",
+      "note": "数据留在当前浏览器，刷新后按页面实现决定是否保留。"
+    },
+    {
+      "id": "json",
+      "name": "JSON 文件",
+      "note": "服务端落盘到项目 data 目录，需同时选择 Python FastAPI。"
+    }
+  ],
+  "recommended": {
+    "logo-generator": {
+      "frontend": "native-js",
+      "backend": "fastapi",
+      "storage": "json"
+    },
+    "doc-kb-manager": {
+      "frontend": "native-js",
+      "backend": "fastapi",
+      "storage": "json"
+    }
+  }
+}

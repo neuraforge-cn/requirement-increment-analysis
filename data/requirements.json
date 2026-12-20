@@ -50,6 +50,18 @@
       "versionTag": "v0.3",
       "owner": "研发效能组",
       "createdAt": "2026-12-20"
+    },
+    {
+      "id": "INC-005",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "我希望项目有启动研发的状态，启动后对原型进行实际代码开发，并支持进行技术选型",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.4",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20"
     }
   ]
 }

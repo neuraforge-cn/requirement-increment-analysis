@@ -6,6 +6,7 @@ import re
 from datetime import date
 from typing import Any
 
+from ria.develop import list_projects, tech_catalog
 from ria.store import StoreError, read_json, write_json, write_lock
 
 CHANGE_TYPES = {"add", "modify", "delete", "refine"}
@@ -25,11 +26,12 @@ def bootstrap() -> dict[str, Any]:
     return {
         "repo": projects_doc.get("repo") or records_doc.get("repo"),
         "branch": projects_doc.get("branch") or records_doc.get("branch"),
-        "projects": projects_doc.get("projects") or [],
+        "projects": list_projects(),
         "records": seed_records,
         "requirements": requirements_doc.get("requirements") or [],
         "manual": manual_doc,
         "cache": cache_doc,
+        "techCatalog": tech_catalog(),
         "nextId": next_increment_id(seed_records, manual_records),
     }
 
