@@ -188,6 +188,35 @@
         "branch": "app",
         "baseCommit": "4cf65558704f63416a607638e3fe0d22e5f200fc"
       }
+    },
+    {
+      "id": "INC-007",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "静态站点不需要选择服务端技术栈",
+      "changeType": "refine",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.6",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20",
+      "beforeSummary": "技术选型已支持先选静态站点或 BS 架构，但选型弹窗里服务端技术栈字段的 display:flex 覆盖了 hidden，选择静态站点后仍显示并容易被理解成还要选服务端。",
+      "afterSummary": "目标：静态站点选型只保留架构和原生前端，不再要求服务端技术栈。落地方案：静态站点隐藏并禁用服务端字段，保存时清空 serverStack；仅 BS 架构显示并校验 Python / Node.js / Go。边界：不改原始需求原文，不引入前端构建，表单增量仍不写入 requirements.json。",
+      "impact": "修正管理台静态站点选型交互，并同步目录说明、README、AGENT 与种子增量记录。",
+      "affectedFiles": [
+        "index.html",
+        "data/tech_catalog.json",
+        "data/records.json",
+        "data/requirements.json",
+        "data/cache_meta.json",
+        "README.md",
+        "AGENT.md"
+      ],
+      "note": "静态站点选型不再要求服务端技术栈",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "app",
+        "baseCommit": "64f57ac022fb59bf6e92b6652be77f654eb062cc"
+      }
     }
   ]
 }

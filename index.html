@@ -104,6 +104,7 @@
 
   form.increment{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px}
   .form-field{display:flex;flex-direction:column;gap:6px}
+  .form-field[hidden]{display:none}
   .form-field label{font-size:13px;color:var(--muted)}
   .form-field input,.form-field select,.form-field textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
   .form-field textarea{resize:vertical;min-height:72px}
@@ -376,10 +377,10 @@
       <h3 id="tech-modal-title">技术选型</h3>
       <button class="modal-close" id="tech-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note" id="tech-modal-note">先选择静态站点或 BS 架构。BS 架构再选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。</p>
+    <p class="src-note" id="tech-modal-note">先选择静态站点或 BS 架构。静态站点不需要选择服务端技术栈。BS 架构再选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。</p>
     <div class="form-field"><label for="tech-architecture">架构</label><select id="tech-architecture"></select><div class="err" id="err-tech-architecture"></div></div>
     <div class="form-field"><label for="tech-frontend">前端</label><select id="tech-frontend"></select><div class="err" id="err-tech-frontend"></div></div>
-    <div class="form-field" id="tech-server-field"><label for="tech-server">服务端技术栈</label><select id="tech-server"></select><div class="err" id="err-tech-server"></div></div>
+    <div class="form-field" id="tech-server-field" hidden><label for="tech-server">服务端技术栈</label><select id="tech-server"></select><div class="err" id="err-tech-server"></div></div>
     <div class="form-field"><label for="tech-note">选型说明</label><textarea id="tech-note" placeholder="请输入选型说明"></textarea></div>
     <div class="form-actions">
       <button class="btn" id="btn-save-tech" type="button">保存选型</button>
@@ -907,7 +908,11 @@ function fillTechSelect(id, items, placeholder){
 function syncTechServerField(){
   const isBs = $('tech-architecture').value === 'bs';
   $('tech-server-field').hidden = !isBs;
-  if(!isBs) $('tech-server').value = '';
+  $('tech-server').disabled = !isBs;
+  if(!isBs){
+    $('tech-server').value = '';
+    $('err-tech-server').textContent = '';
+  }
 }
 function forbiddenFrontend(value){
   const text = String(value || '').toLowerCase();
