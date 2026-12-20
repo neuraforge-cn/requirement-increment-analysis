@@ -16,6 +16,13 @@ from ria.store import (
     write_project_text,
 )
 
+DEFAULT_TECH_SELECTION = {
+    "architecture": "static",
+    "frontend": "native-js",
+    "serverStack": "",
+    "note": "",
+    "selectedAt": "",
+}
 PROJECT_STATUSES = {"prototype", "developing", "delivered"}
 STATUS_LABELS = {
     "prototype": "原型阶段",
@@ -43,6 +50,23 @@ def _catalog_ids(catalog: dict[str, Any], field: str) -> set[str]:
     return {str(item.get("id")) for item in catalog.get(field) or [] if isinstance(item, dict)}
 
 
+def default_tech_selection() -> dict[str, Any]:
+    return dict(DEFAULT_TECH_SELECTION)
+
+
+def normalize_tech_selection(selection: Any) -> dict[str, Any]:
+    if isinstance(selection, dict) and str(selection.get("architecture") or "").strip():
+        current = dict(selection)
+        current.setdefault("frontend", "native-js")
+        if str(current.get("architecture") or "") == "static":
+            current["serverStack"] = ""
+        current.setdefault("serverStack", "")
+        current.setdefault("note", "")
+        current.setdefault("selectedAt", "")
+        return current
+    return default_tech_selection()
+
+
 def _projects_doc() -> dict[str, Any]:
     doc = read_json("data/projects.json")
     if not isinstance(doc, dict):
@@ -53,7 +77,7 @@ def _projects_doc() -> dict[str, Any]:
             continue
         project = dict(item)
         project["status"] = normalize_status(str(project.get("status") or ""))
-        project.setdefault("techSelection", None)
+        project["techSelection"] = normalize_tech_selection(project.get("techSelection"))
         project.setdefault("app", "")
         project.setdefault("startedAt", "")
         projects.append(project)
@@ -193,10 +217,8 @@ def start_development(project_key: str) -> dict[str, Any]:
         status = normalize_status(str(target.get("status") or ""))
         if status == "delivered":
             raise StoreError("已交付项目不能重新启动研发")
-        selection = target.get("techSelection")
-        if not isinstance(selection, dict) or not selection.get("architecture"):
-            raise StoreError("请先完成技术选型")
-        validate_tech_selection(selection)
+        selection = normalize_tech_selection(target.get("techSelection"))
+        target["techSelection"] = validate_tech_selection(selection)
         target["status"] = "developing"
         target["startedAt"] = target.get("startedAt") or date.today().isoformat()
         target["updatedAt"] = date.today().isoformat()

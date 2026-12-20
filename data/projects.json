@@ -11,7 +11,13 @@
       "desc": "输入品牌名与关键词，规则化生成多套候选 Logo，支持深浅背景预览与 SVG 下载的原型。",
       "prototype": "projects/logo-generator/index.html",
       "app": "",
-      "techSelection": null,
+      "techSelection": {
+        "architecture": "static",
+        "frontend": "native-js",
+        "serverStack": "",
+        "note": "",
+        "selectedAt": "2026-12-20"
+      },
       "startedAt": "",
       "baselineCommit": "d36639aaf64c6c33d75c9ac4a68303cbc1f421f",
       "updatedAt": "2026-12-20"
@@ -25,7 +31,13 @@
       "desc": "集中沉淀研发文档与知识库条目，按知识规则比对正文、章节、术语、时效与关联，给出可采纳的优化建议并追踪更新记录。",
       "prototype": "projects/doc-kb-manager/index.html",
       "app": "",
-      "techSelection": null,
+      "techSelection": {
+        "architecture": "static",
+        "frontend": "native-js",
+        "serverStack": "",
+        "note": "",
+        "selectedAt": "2026-12-20"
+      },
       "startedAt": "",
       "baselineCommit": "a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c",
       "updatedAt": "2026-12-20"

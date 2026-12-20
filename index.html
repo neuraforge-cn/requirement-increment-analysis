@@ -121,6 +121,8 @@
   .toast.show{display:block}
   .proj a,.proj button{cursor:pointer}
   .proj-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .tech-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .badge.tech-tag{background:rgba(45,212,191,.12);color:var(--accent)}
   .badge.st-prototype{background:rgba(56,189,248,.15);color:var(--accent-2)}
   .badge.st-developing{background:rgba(45,212,191,.15);color:var(--accent)}
   .badge.st-delivered{background:rgba(52,211,153,.15);color:var(--ok)}
@@ -377,7 +379,7 @@
       <h3 id="tech-modal-title">技术选型</h3>
       <button class="modal-close" id="tech-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note" id="tech-modal-note">先选择静态站点或 BS 架构。静态站点不需要选择服务端技术栈。BS 架构再选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。</p>
+    <p class="src-note" id="tech-modal-note">默认静态站点。可改为 BS 架构后再选择服务端技术栈。静态站点不需要选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。</p>
     <div class="form-field"><label for="tech-architecture">架构</label><select id="tech-architecture"></select><div class="err" id="err-tech-architecture"></div></div>
     <div class="form-field"><label for="tech-frontend">前端</label><select id="tech-frontend"></select><div class="err" id="err-tech-frontend"></div></div>
     <div class="form-field" id="tech-server-field" hidden><label for="tech-server">服务端技术栈</label><select id="tech-server"></select><div class="err" id="err-tech-server"></div></div>
@@ -557,12 +559,26 @@ function renderSummary(records){
 function projectStatus(p){
   return PROJECT_STATUS_META[p.status] || PROJECT_STATUS_META.prototype;
 }
-function techLabel(selection){
-  if(!selection || !selection.architecture) return '未选型';
-  const nameOf=(list,id)=>((list||[]).find(x=>x.id===id)||{}).name || id;
-  const parts = [nameOf(TECH_CATALOG.architecture, selection.architecture), nameOf(TECH_CATALOG.frontend, selection.frontend || 'native-js')];
-  if(selection.architecture === 'bs') parts.push(nameOf(TECH_CATALOG.serverStack, selection.serverStack));
-  return parts.filter(Boolean).join(' / ');
+function defaultTechSelection(){
+  return { architecture:'static', frontend:'native-js', serverStack:'', note:'' };
+}
+function resolvedTech(selection){
+  if(selection && selection.architecture) return selection;
+  return defaultTechSelection();
+}
+function techName(list, id){
+  return ((list||[]).find(x=>x.id===id)||{}).name || id || '';
+}
+function techTags(selection){
+  const current = resolvedTech(selection);
+  const tags = [
+    techName(TECH_CATALOG.architecture, current.architecture),
+    techName(TECH_CATALOG.frontend, current.frontend || 'native-js')
+  ];
+  if(current.architecture === 'bs' && current.serverStack){
+    tags.push(techName(TECH_CATALOG.serverStack, current.serverStack));
+  }
+  return `<div class="tech-tags">${tags.filter(Boolean).map(tag=>`<span class="badge tech-tag">${escapeHtml(tag)}</span>`).join('')}</div>`;
 }
 function renderProjects(records){
   $('proj-grid').innerHTML = PROJECTS.map(p=>{
@@ -591,10 +607,10 @@ function renderProjects(records){
         <span class="badge">基线 ${p.baselineCommit.slice(0,7)}</span>
         <span class="badge">更新于 ${p.updatedAt}</span>
       </div>
-      <div class="proj-meta"><span class="badge">${escapeHtml(techLabel(p.techSelection))}</span></div>
+      <div class="proj-meta">${techTags(p.techSelection)}</div>
       <div class="proj-actions">
         <button class="btn ghost" type="button" data-list="${escapeHtml(p.key)}">需求清单</button>
-        <button class="btn ghost" type="button" data-tech="${escapeHtml(p.key)}">技术选型</button>
+        <button class="btn ghost" type="button" data-tech="${escapeHtml(p.key)}">修改技术选型</button>
         <button class="btn" type="button" data-start="${escapeHtml(p.key)}" ${p.status==='developing'||p.status==='delivered'?'disabled':''}>${p.status==='developing'?'已启动研发':(p.status==='delivered'?'已交付':'启动研发')}</button>
       </div>
     </div>`;
@@ -724,7 +740,7 @@ function renderBaseline(){
       <td>${escapeHtml(p.name)}</td>
       <td>${escapeHtml(p.owner)}</td>
       <td>${escapeHtml(projectStatus(p).label)}</td>
-      <td>${escapeHtml(techLabel(p.techSelection))}</td>
+      <td>${techTags(p.techSelection)}</td>
       <td><code>${escapeHtml(p.app || p.prototype)}</code></td>
       <td><code>${p.baselineCommit.slice(0,7)}</code></td>
       <td>${p.updatedAt}</td>
@@ -927,12 +943,12 @@ function openTechModal(projectKey){
   fillTechSelect('tech-architecture', TECH_CATALOG.architecture, '请选择静态站点或 BS 架构');
   fillTechSelect('tech-frontend', TECH_CATALOG.frontend, '请选择前端技术');
   fillTechSelect('tech-server', TECH_CATALOG.serverStack, '请选择服务端技术栈');
-  const current = project.techSelection || (TECH_CATALOG.recommended||{})[projectKey] || {};
-  $('tech-architecture').value = current.architecture || '';
+  const current = resolvedTech(project.techSelection || (TECH_CATALOG.recommended||{})[projectKey]);
+  $('tech-architecture').value = current.architecture || 'static';
   $('tech-frontend').value = current.frontend || 'native-js';
   $('tech-server').value = current.serverStack || '';
   $('tech-note').value = current.note || '';
-  $('tech-modal-title').textContent = '技术选型 · ' + (project.name || projectKey);
+  $('tech-modal-title').textContent = '修改技术选型 · ' + (project.name || projectKey);
   $('err-tech-architecture').textContent = '';
   $('err-tech-frontend').textContent = '';
   $('err-tech-server').textContent = '';
@@ -967,11 +983,6 @@ async function saveTechSelection(){
 }
 async function startProjectDev(projectKey){
   const project = projectByKey(projectKey);
-  if(!project.techSelection || !project.techSelection.architecture){
-    openTechModal(projectKey);
-    showToast('请先完成技术选型');
-    return;
-  }
   try{
     const r = await fetch(appUrl('api/projects/'+projectKey+'/start-dev'), {method:'POST'});
     let j={}; try{ j=await r.json(); }catch(e){}

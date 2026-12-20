@@ -1,7 +1,7 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "app",
-  "note": "先选择静态站点或 BS 架构。静态站点不需要选择服务端技术栈。BS 架构再选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。",
+  "note": "默认静态站点。可改为 BS 架构后再选择服务端技术栈。静态站点不需要选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。",
   "architecture": [
     {
       "id": "static",
@@ -51,14 +51,14 @@
   ],
   "recommended": {
     "logo-generator": {
-      "architecture": "bs",
+      "architecture": "static",
       "frontend": "native-js",
-      "serverStack": "python"
+      "serverStack": ""
     },
     "doc-kb-manager": {
-      "architecture": "bs",
+      "architecture": "static",
       "frontend": "native-js",
-      "serverStack": "python"
+      "serverStack": ""
     }
   }
 }
