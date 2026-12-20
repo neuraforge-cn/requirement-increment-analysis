@@ -61,7 +61,7 @@ def validate_increment(payload: dict[str, Any], projects: list[Any]) -> dict[str
     project_keys = {str(item.get("key")) for item in projects if isinstance(item, dict)}
     project_key = str(payload.get("projectKey") or "").strip()
     if not project_key:
-        raise StoreError("请选择归属项目")
+        raise StoreError("请明确选择归属项目。管理平台自身需求不登记")
     if project_key not in project_keys:
         raise StoreError("归属项目不存在")
     raw_req = str(payload.get("rawReq") or "")

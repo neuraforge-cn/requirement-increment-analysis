@@ -80,7 +80,7 @@ requirement-increment-analysis/
 | 字段 | 说明 |
 | --- | --- |
 | `id` | 增量编号，顺序递增，形如 `INC-001` |
-| `projectKey` | 归属项目 `key`，必须对应 `PROJECTS` 中已有项 |
+| `projectKey` | 归属项目 `key`，必须对应 `PROJECTS` 中已有项。只有需求明确提示归属该项目时才能绑定；管理平台自身需求不登记 |
 | `rawReq` | **原始需求原文，逐字保留，不改写、不润色、不缩写** |
 | `changeType` | 增量类型（见 3.3） |
 | `status` | 状态（见 3.3） |
@@ -153,11 +153,12 @@ requirement-increment-analysis/
 | `matched = false`，远端 `head` 与本地不一致 | 调 `pull_github_archive` 拉取最新归档，解压到工作区，**逐文件核对**：数据文件 / 原型与远端一致后，再在其上叠加本次改动 |
 
 4. 拉取成功后回写 `data/cache_meta.json`：`cachedCommit = 远端 head`、`cacheUpdatedAt` 为当前时间（带 +08:00 时区）。
-5. **本地清单查不到目标需求时先触发推送**：若要实现的需求在本地 `records.json` / `manual_increments.json` / `requirements.json` 中都不存在，不要直接判定为新需求——该需求可能已在服务器上、但尚未推送到 GitHub。此时先调一次 `deploy_web_project` 发布一版，触发服务器 → GitHub 推送同步，再 `pull_github_archive` 拉取最新核对，确认确实缺失后再新建记录。
+5. **本地清单查不到目标需求时先触发推送**：若要实现的需求在本地 `records.json` / `manual_increments.json` / `requirements.json` 中都不存在，不要直接判定为新需求——该需求可能已在服务器上、但尚未推送到 GitHub。此时先调一次 `deploy_web_project` 发布一版，触发服务器 → GitHub 推送同步，再 `pull_github_archive` 拉取最新核对。确认确实缺失后，仅当需求明确归属某个业务项目时才新建记录；管理平台自身需求不登记。
 
 ### 步骤 2 · 登记原始需求
 - 增量需求有两种来源：① 页面「登记增量」表单录入，经 `POST /api/increments` 写入服务端 `data/manual_increments.json`，失败时暂存 `localStorage` 草稿；② 对话过程中沉淀，由助手写入 `data/records.json`。
-- 无论哪种来源，都逐字记录用户原始说法到 `rawReq`；后续理解与改造均以此为准。
+- **项目绑定**：需求不能默认或随意绑定到某个业务项目。只有用户明确提示归属某个项目时，才能把该需求登记到对应 `projectKey`。未明确归属的，视为项目管理平台自身需求，**不做登记**，不写入 `data/records.json`、`data/requirements.json`、`data/manual_increments.json`。
+- 无论哪种来源，都逐字记录用户原始说法到 `rawReq`；后续理解与改造均以此为准。平台自身需求即使不登记，改造时仍以用户原文为准。
 
 ### 步骤 3 · 写改造前基线
 基于最新基线，在 `beforeSummary` 记录改造前原型 / 需求现状快照（新增项目可写空基线说明）。
@@ -269,12 +270,13 @@ requirement-increment-analysis/
 4. 同步 `data/projects.json`。
 
 ### 6.2 追加一条增量记录
-1. `id` 顺延（如 `INC-002`）；`projectKey` 指向已有项目。
-2. `rawReq` 逐字原文；`beforeSummary` 写改造前快照；`afterSummary` 写改造后理解。
-3. `affectedFiles` 列出本次真实改动文件；`githubRef.baseCommit` 填本次分析所依据的提交号。
-4. 同步 `data/records.json`。
-5. 若项目为本次新增，先按 6.1 建项目条目，再挂增量记录。
-6. 页面表单条目经 `POST /api/increments` 写入 `data/manual_increments.json`，**不进入** `data/requirements.json`；写入失败时先落 `localStorage`（`draft`），恢复后再升格进 `MANUAL` 与手动增量文件。
+1. 先判断需求是否明确归属某个业务项目。未明确提示归属项目的，按管理平台自身需求处理，不追加增量记录。
+2. `id` 顺延（如 `INC-002`）；`projectKey` 指向已有项目，且必须与用户明确提示的项目一致。
+3. `rawReq` 逐字原文；`beforeSummary` 写改造前快照；`afterSummary` 写改造后理解。
+4. `affectedFiles` 列出本次真实改动文件；`githubRef.baseCommit` 填本次分析所依据的提交号。
+5. 同步 `data/records.json`。
+6. 若项目为本次新增，先按 6.1 建项目条目，再挂增量记录。
+7. 页面表单必须先明确选择归属项目，再经 `POST /api/increments` 写入 `data/manual_increments.json`，**不进入** `data/requirements.json`；写入失败时先落 `localStorage`（`draft`），恢复后再升格进 `MANUAL` 与手动增量文件。
 
 ## 7. 代码与原型约束
 
@@ -336,6 +338,7 @@ zip -r requirement-increment-analysis.zip \
 
 - **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
 - **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
+- **禁止**把未明确归属的需求绑定到业务项目；管理平台自身需求不登记。
 - **本地草稿仅为降级兜底**：`/api/increments` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；手动增量以服务端 `data/manual_increments.json` 为准，种子基线以 `data/requirements.json`（对齐 `SEED`）为准，升格进 `MANUAL` / `SEED` 后随整包发布。
 - **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
 - **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
@@ -349,7 +352,7 @@ zip -r requirement-increment-analysis.zip \
 
 1. 读本文件 + `README.md` + `index.html` 种子数据。
 2. 任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。
-3. 表单登记或对话沉淀原始需求 → 写改造前基线 → 改造 `projects/<key>/` 原型 → 回填改造后理解。
+3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。
 4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
 5. 自检通过后打包 Base64，`deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。
 6. 发布后检查本地分支是否落后，落后则自动同步到 `origin/<当前分支>`。

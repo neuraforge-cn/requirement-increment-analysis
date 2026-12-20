@@ -1,7 +1,7 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "app",
-  "generatedAt": "2026-12-20T22:06:00+08:00",
+  "generatedAt": "2026-12-20T22:10:00+08:00",
   "requirements": [
     {
       "id": "INC-001",
@@ -36,54 +36,6 @@
       "priority": "P1",
       "source": "seed",
       "versionTag": "v0.2",
-      "owner": "研发效能组",
-      "createdAt": "2026-12-20"
-    },
-    {
-      "id": "INC-004",
-      "projectKey": "doc-kb-manager",
-      "rawReq": "你是一名高级研发工程师，现在改成python 工程后，请做架构优化和业务交互优化",
-      "changeType": "refine",
-      "status": "completed",
-      "priority": "P1",
-      "source": "seed",
-      "versionTag": "v0.3",
-      "owner": "研发效能组",
-      "createdAt": "2026-12-20"
-    },
-    {
-      "id": "INC-005",
-      "projectKey": "doc-kb-manager",
-      "rawReq": "我希望项目有启动研发的状态，启动后对原型进行实际代码开发，并支持进行技术选型",
-      "changeType": "add",
-      "status": "completed",
-      "priority": "P1",
-      "source": "seed",
-      "versionTag": "v0.4",
-      "owner": "研发效能组",
-      "createdAt": "2026-12-20"
-    },
-    {
-      "id": "INC-006",
-      "projectKey": "doc-kb-manager",
-      "rawReq": "技术选型太保守了，先选择是静态站点还是BS架构，BS架构需要选择服务端技术栈（python、nodejs、go), 禁止使用需要node_modules 依赖的前端语言，因为资源有限",
-      "changeType": "modify",
-      "status": "completed",
-      "priority": "P1",
-      "source": "seed",
-      "versionTag": "v0.5",
-      "owner": "研发效能组",
-      "createdAt": "2026-12-20"
-    },
-    {
-      "id": "INC-007",
-      "projectKey": "doc-kb-manager",
-      "rawReq": "静态站点不需要选择服务端技术栈",
-      "changeType": "refine",
-      "status": "completed",
-      "priority": "P1",
-      "source": "seed",
-      "versionTag": "v0.6",
       "owner": "研发效能组",
       "createdAt": "2026-12-20"
     }

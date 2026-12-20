@@ -159,7 +159,7 @@
   <div class="wrap">
     <div class="kicker">单仓库 · 多项目 · 需求增量与版本回溯</div>
     <h1>需求增量更新与分析 · 多项目管理台</h1>
-    <p class="subtitle">所有业务项目统一维护在 <code>neuraforge-cn/requirement-increment-analysis</code> 仓库内：每个项目拥有独立原型与需求基线。收到需求时先登记原始描述原文，再改造项目原型与需求，最后回填本次需求的全面理解描述，并绑定提交号用于回溯。</p>
+    <p class="subtitle">所有业务项目统一维护在 <code>neuraforge-cn/requirement-increment-analysis</code> 仓库内：每个项目拥有独立原型与需求基线。只有明确归属某个业务项目的需求才登记原文；管理平台自身需求不登记。登记或改造后回填全面理解，并绑定提交号用于回溯。</p>
     <div class="meta-row">
       <span>托管仓库：<b>neuraforge-cn/requirement-increment-analysis</b></span>
       <span>分支：<b id="meta-branch">app</b></span>
@@ -220,6 +220,7 @@
       <div class="form-field">
         <label for="r-project">归属项目</label>
         <select id="r-project" required></select>
+        <div class="src-note">仅当需求明确归属某个业务项目时才登记。管理平台自身需求不登记。</div>
         <div class="err" id="err-project"></div>
       </div>
       <div class="form-field">
@@ -642,7 +643,7 @@ function initFilters(records){
   reset($('f-project'), '全部项目');
   reset($('f-type'), '全部类型');
   reset($('f-status'), '全部状态');
-  reset($('r-project'));
+  reset($('r-project'), '请选择归属项目');
   fill($('f-project'), PROJECTS.map(p=>p.key), k=>projectByKey(k).name);
   fill($('f-type'), Object.keys(TYPE_META), v=>TYPE_META[v].label);
   fill($('f-status'), Object.keys(STATUS_META), v=>STATUS_META[v].label);
@@ -746,12 +747,13 @@ function validateForm(item){
   let ok = true;
   setFieldError('err-project', '');
   setFieldError('err-raw', '');
-  if(!item.projectKey){ setFieldError('err-project', '请选择归属项目'); ok = false; }
+  if(!item.projectKey){ setFieldError('err-project', '请明确选择归属项目。管理平台自身需求不登记'); ok = false; }
   if(!String(item.rawReq||'').trim()){ setFieldError('err-raw', '请输入原始需求描述'); ok = false; }
   return ok;
 }
 function resetForm(){
   ['r-raw','r-before','r-after','r-files','r-version','r-owner','r-note'].forEach(k=>$(k).value='');
+  $('r-project').value = '';
   $('r-type').value = 'add';
   $('r-status').value = 'pending';
   $('r-priority').value = 'P1';
