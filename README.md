@@ -2,7 +2,7 @@
 
 单仓库多项目的**需求管理与原型设计**静态站点。所有业务项目都作为逻辑条目维护在本仓库内，**不单独开设 GitHub 仓库**。入口文件为 `index.html`，原生 JS、无构建工具；清单读取为静态资源，「登记增量」表单通过同域 `/mcp/json` 接口增量写入服务端 JSON 文件，接口不可用时降级为浏览器本地草稿。
 
-> **新接手的 Agent**：先读 [`AGENT.md`](./AGENT.md)，其中固化了基线校验 → 需求沉淀 → 原型改造 → 理解回填 → 种子数据同步 → 自检 → MCP 发布 → 线上复核的标准闭环、数据模型、MCP 工具契约与红线清单。
+> **新接手的 Agent**：先读 [`AGENT.md`](./AGENT.md)，其中固化了基线校验 → 需求沉淀 → 原型改造 → 理解回填 → 种子数据同步 → 自检 → MCP 发布 → 本地分支同步 → 线上复核的标准闭环、数据模型、MCP 工具契约与红线清单。
 
 ## 核心工作闭环
 
@@ -14,7 +14,8 @@
 4. **改造原型 / 需求**：在对应项目原型上改造，记录影响文件。
 5. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
 6. **发布前复核对齐**：再次 `read_published_json` 拉取已发布手动增量覆盖本地，按 `id` 对齐对应需求的完成状态（`status`）等字段，再打包发布。
-7. **发布**：调用 MCP `deploy_static_project` 覆盖发布；每条增量绑定 `baseCommit` 支持回溯。
+7. **发布**：调用 MCP `deploy_static_project` 覆盖发布，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
+8. **发布后同步本地分支**：`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则自动快进同步，再做线上复核。
 
 > 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、2 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
 
@@ -81,11 +82,11 @@ requirement-increment-analysis/
 
 - 源码仓库：<https://github.com/neuraforge-cn/requirement-increment-analysis>（分支 `main`）
 - MCP 服务 `model-site-monitor`：`http://8.145.62.249:9410/mcp`
-  - `list_github_commit_log`：查询 `main` 提交记录，比对本地 / 远端 HEAD
-  - `pull_github_archive`：按仓库名拉取 `main` 分支最新代码与提交号
+  - `list_github_commit_log`：查询指定分支提交记录，比对本地 / 远端 HEAD；工程已有分支和 Git 地址时传入 `branch` 与 `git_url`
+  - `pull_github_archive`：按仓库名拉取最新代码与提交号
   - `read_published_json`：读取已发布项目中的 JSON 文件（开工前 / 发布前拉取 `data/manual_increments.json` 同步本地）
   - `write_published_json`：覆盖写入已发布项目中的 JSON 文件（等价下方 REST `/mcp/json`）
-  - `deploy_static_project`：上传 zip，按项目目录名判断新增 / 更新覆盖
+  - `deploy_static_project`：上传 zip，按项目目录名判断新增 / 更新覆盖；工程已有分支和 Git 地址时传入 `branch` 与 `git_url`
   - 项目名：`requirement-increment-analysis`
   - 对外入口：`http://8.145.62.249:9410/p/requirement-increment-analysis/`
 - **`/mcp/json`（REST 写接口，同域免 token）**：`POST /mcp/json`

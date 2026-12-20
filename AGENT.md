@@ -10,14 +10,14 @@
 
 - **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。
 - **站点产物**：入口 `index.html`（HTML + 内联 CSS/JS，单文件自包含，原生 JS、无构建工具）；清单读取为静态资源，登记条目经同域 `/mcp/json` REST 接口增量写入服务端 JSON 文件。
-- **交付方式**：代码**不推送到 GitHub**；改动产物打包后经 MCP 服务 `model-site-monitor` 覆盖发布为静态站点。
+- **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 覆盖发布为静态站点。发布成功后若服务端向当前分支写入了新提交，必须检查本地分支是否落后，落后则自动同步。
 
 ## 2. 接入信息（环境常量）
 
 | 项 | 值 / 说明 |
 | --- | --- |
 | 仓库 | `neuraforge-cn/requirement-increment-analysis` |
-| 分支 | `main`（MCP 拉取只取 `main`） |
+| 分支 | 以当前本地分支为准；发布与提交查询传入该分支。历史约定中的基线分支为 `main` |
 | MCP 项目名（`project_name`） | `requirement-increment-analysis` |
 | MCP 端点 | `http://8.145.62.249:9410/mcp` |
 | 对外入口 | `http://8.145.62.249:9410/p/requirement-increment-analysis/` |
@@ -161,10 +161,28 @@ requirement-increment-analysis/
 ### 步骤 8 · 打包并通过 MCP 发布
 - 打包静态站点（见第 8 节），zip 内为站点根目录内容。
 - 调 `deploy_static_project` 覆盖发布；**不执行 `git push`**。
+- 工程已有分支和 Git 地址时，必须同时传入 `branch`（当前本地分支）和 `git_url`（`origin` 仓库地址）。
+
+### 步骤 8.5 · 发布后检查本地分支并自动同步（必做）
+发布成功后，服务端可能向当前分支写入新提交，本地分支会落后。必须立即检查并在落后时自动同步：
+
+1. 记录当前分支：`git branch --show-current`。
+2. `git fetch origin`，比较本地 `HEAD` 与 `origin/<当前分支>`。
+3. 按结果处理：
+
+| 判定 | 动作 |
+| --- | --- |
+| 本地与 `origin/<当前分支>` 一致 | 不同步，继续线上复核 |
+| 本地落后，且工作区干净 | `git merge --ff-only origin/<当前分支>` |
+| 本地落后，工作区有未提交改动 | 先比对工作区与远端提交；内容一致则对齐到 `origin/<当前分支>`，不得丢弃与远端不一致的本地改动 |
+| 本地超前或已分叉 | 不强制推送、不改写历史，停止并报告 |
+
+4. 同步后确认当前分支 `HEAD` 等于 `origin/<当前分支>`。未完成同步前，不要把本地旧提交当成已发布基线。
 
 ### 步骤 9 · 线上复核并回写缓存
-- 复核入口、`data/*.json`、各原型页返回 200；线上 `index.html` 已包含本次变更（关键标记存在 / 已移除）。
+- 复核入口、`data/*.json`、各原型页返回 200；线上 `index.html` 已包含本次变更（关键标记存在 / 已移除）。线上访问需携带调用方提供的固定 token，凭证不入库。
 - 确认 `data/cache_meta.json` 的 `cachedCommit` 与本次所依据的远端基线一致。
+- 确认步骤 8.5 已完成：本地分支未落后于本次发布写入的远端分支。
 
 ## 5. MCP 工具契约
 
@@ -174,9 +192,9 @@ requirement-increment-analysis/
 
 | 工具 | 入参 | 返回要点 |
 | --- | --- | --- |
-| `list_github_commit_log` | `project_name`, `limit`, `local_commit` | `head`（远端 HEAD sha）、`matched`（本地是否一致）、`commits[]`（`sha`/`message`/`author`/`committed_at`） |
-| `pull_github_archive` | `project_name` | `commit`、`file_count`、`archive_bytes`、`archive_base64`（zip，不含 `.git`，只拉 `main`） |
-| `deploy_static_project` | `project_name`, `archive_base64`, `description`, `note` | `action`（`new`/`update`）、`public_url`、`root_path`、`entries[]` |
+| `list_github_commit_log` | `project_name`, `branch`, `git_url`, `limit`, `local_commit` | `head`（远端 HEAD sha）、`matched`（本地是否一致）、`commits[]`（`sha`/`message`/`author`/`committed_at`）、实际使用的 `branch` / `git_url`。工程已有分支和 Git 地址时必须传入 |
+| `pull_github_archive` | `project_name` | `commit`、`file_count`、`archive_bytes`、`archive_base64`（zip，不含 `.git`） |
+| `deploy_static_project` | `project_name`, `archive_base64`, `branch`, `git_url`, `description`, `note` | `action`（`new`/`update`）、`public_url`、`root_path`、`entries[]`、实际使用的 `branch` / `git_url`。工程已有分支和 Git 地址时必须传入 |
 | `read_published_json` | `project_name`, `path` | `project_name`、`path`、`content`（解析后的 JSON 对象）；文件不存在 / 非 JSON / 不规范时抛 `ValueError`。用于开工前与发布前拉取已发布的 `data/manual_increments.json` |
 | `write_published_json` | `project_name`, `path`, `content`（JSON 字符串） | 是否新建 `created`、写入后的规范 JSON；路径非法 / JSON 不规范抛 `ValueError`。仅支持 JSON 文件，对应 REST `/mcp/json` |
 | `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node/Go 工程用；纯静态站点不用 |
@@ -186,6 +204,8 @@ requirement-increment-analysis/
 
 - `project_name`：固定 `requirement-increment-analysis`，服务端按目录名判断新增 / 覆盖。
 - `archive_base64`：站点 zip 的 Base64 字符串。
+- `branch`：当前本地分支，例如 `feature/app-development`。工程已有该信息时必须传入。
+- `git_url`：当前仓库地址，例如 `https://github.com/neuraforge-cn/requirement-increment-analysis.git`。工程已有该信息时必须传入。
 - `description`：站点一句话描述；`note`：本次发布说明（变更摘要）。
 
 ### 5.1 REST 写接口 `/mcp/json`
@@ -231,7 +251,7 @@ requirement-increment-analysis/
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
 - **数据内联**：`file://` 下不能依赖 `fetch` 读本地 JSON；固定数据内联进 JS，`data/*.json` 作镜像 / 导出存档。线上经 HTTP 访问时可 fetch `data/*.json`；写操作仅走 `/mcp/json`，前端不持有 token。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
-- **不推 GitHub**：按约定只做 MCP 发布，不 `git push`；仓库内不残留密钥、不残留打包 zip / 截图。
+- **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。
 
 ## 8. 打包与发布要点
 
@@ -250,12 +270,14 @@ zip -r requirement-increment-analysis.zip \
 {
   "project_name": "requirement-increment-analysis",
   "archive_base64": "<zip 的 Base64>",
+  "branch": "<当前本地分支>",
+  "git_url": "https://github.com/neuraforge-cn/requirement-increment-analysis.git",
   "description": "需求管理与原型设计",
   "note": "<本次变更摘要>"
 }
 ```
 
-发布返回 `action: update`（覆盖）或 `action: new`（新建），并给出 `public_url` 即视为受理成功。
+发布返回 `action: update`（覆盖）或 `action: new`（新建），并给出 `public_url` 即视为受理成功。随后必须执行步骤 8.5：检查本地分支是否落后，落后则自动同步。
 
 ## 9. 自检与线上复核清单
 
@@ -269,7 +291,8 @@ zip -r requirement-increment-analysis.zip \
 - [ ] 枚举值合法（类型 / 状态 / 优先级），编号连续
 - [ ] 页面语法 / 控制台 0 错误，无已下线控件 / 函数残留引用
 - [ ] 打包排除 `.git`、临时素材、zip、截图
-- [ ] 已 `deploy_static_project` 发布，未 `git push`
+- [ ] 已 `deploy_static_project` 发布，并传入当前 `branch` 与 `git_url`，未自行 `git push`
+- [ ] 发布后已检查本地分支；落后时已自动同步到 `origin/<当前分支>`
 - [ ] 线上入口、`data/*.json`、原型页均 200，线上内容含本次变更
 - [ ] `cache_meta.json` 的 `cachedCommit` 已对齐本次远端基线
 
@@ -283,6 +306,7 @@ zip -r requirement-increment-analysis.zip \
 - **拉取返回空 / 无归档**：检查 `project_name` 拼写、仓库是否私有、凭证是否有效；直连端点，不走代理。
 - **数据文件与页面不一致**：以页面内联种子为准，回写 `data/*.json` 镜像后重新发布。
 - **不确定是否该覆盖线上**：本工程约定覆盖发布即生效；除明确要求保留旧版外，改动后自动发布，不再二次确认。
+- **发布后本地分支落后**：MCP 发布可能向当前分支写入新提交。发布成功后必须 `git fetch` 并比较本地 `HEAD` 与 `origin/<当前分支>`；落后且可快进时自动同步，禁止用强制推送或丢弃不一致的本地改动来“对齐”。
 
 ## 附录 · 新 Agent 快速上手（30 秒）
 
@@ -290,5 +314,6 @@ zip -r requirement-increment-analysis.zip \
 2. 用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。
 3. 表单登记或对话沉淀原始需求 → 写改造前基线 → 改造 `projects/<key>/` 原型 → 回填改造后理解。
 4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
-5. 自检通过后打包 Base64，`deploy_static_project` 覆盖发布；线上复核 200 与变更内容。
-6. 不推 GitHub；不入库密钥；原始需求逐字保留。
+5. 自检通过后打包 Base64，`deploy_static_project` 覆盖发布，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。
+6. 发布后检查本地分支是否落后，落后则自动同步到 `origin/<当前分支>`。
+7. 不自行 `git push`；不入库密钥；原始需求逐字保留。
