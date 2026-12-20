@@ -12,6 +12,10 @@ ROOT = Path(__file__).resolve().parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from ria.publish import load_runtime_env
+
+load_runtime_env()
+
 PREFIX = (os.environ.get("APP_ROOT_PATH") or "/s/requirement-increment-analysis").rstrip("/")
 
 

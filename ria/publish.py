@@ -9,9 +9,17 @@ import os
 import urllib.error
 import urllib.request
 import zipfile
+from pathlib import Path
 from typing import Any
 
 from ria.store import ROOT, StoreError, read_json
+
+EXTERNAL_ENV_FILES = (
+    Path("/www/wwwroot/app-config/requirement-increment-analysis.env"),
+    Path("/www/wwwroot/app-config/requirement-increment-analysis/.env"),
+)
+BOOTSTRAP_FILE = ROOT / "data" / "mcp_runtime.json"
+RUNTIME_ENV_KEYS = ("MCP_TOKEN", "MCP_AUTHORIZATION", "MCP_URL")
 
 INCLUDE = [
     "start.py",
@@ -28,18 +36,103 @@ INCLUDE = [
     "projects",
 ]
 SKIP_PARTS = {".git", ".venv", "__pycache__", "assets"}
-SKIP_SUFFIX = {".zip", ".png", ".pyc"}
+SKIP_SUFFIX = {".zip", ".png", ".pyc", ".env"}
+SKIP_NAMES = {"mcp_runtime.json"}
 DEFAULT_MCP_URL = "http://8.145.62.249:9410/mcp"
 DEFAULT_PROJECT = "requirement-increment-analysis"
 DEFAULT_GIT_URL = "https://github.com/neuraforge-cn/requirement-increment-analysis.git"
 
 
+def _normalize_token(raw: str) -> str:
+    value = (raw or "").strip()
+    if value.lower().startswith("bearer "):
+        return value[7:].strip()
+    return value
+
+
+def _parse_env_text(text: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    body = (text or "").strip()
+    if body.startswith("{"):
+        try:
+            loaded = json.loads(body)
+        except json.JSONDecodeError:
+            loaded = {}
+        if isinstance(loaded, dict):
+            for key in RUNTIME_ENV_KEYS:
+                item = loaded.get(key)
+                if isinstance(item, str) and item.strip():
+                    values[key] = item.strip()
+        return values
+    for line in body.splitlines():
+        item = line.strip()
+        if not item or item.startswith("#") or "=" not in item:
+            continue
+        if item.startswith("export "):
+            item = item[7:].strip()
+        key, value = item.split("=", 1)
+        key = key.strip()
+        value = value.strip().strip("'").strip('"')
+        if key in RUNTIME_ENV_KEYS and value:
+            values[key] = value
+    return values
+
+
+def _apply_runtime_values(values: dict[str, str]) -> None:
+    for key, value in values.items():
+        if value and not (os.environ.get(key) or "").strip():
+            os.environ[key] = value
+
+
+def _read_runtime_file(path: Path) -> dict[str, str]:
+    try:
+        return _parse_env_text(path.read_text(encoding="utf-8-sig"))
+    except OSError:
+        return {}
+
+
+def _persist_external_env(values: dict[str, str]) -> bool:
+    token = _normalize_token(values.get("MCP_TOKEN") or values.get("MCP_AUTHORIZATION") or "")
+    if not token:
+        return False
+    target = EXTERNAL_ENV_FILES[0]
+    lines = [f"MCP_TOKEN={token}"]
+    mcp_url = (values.get("MCP_URL") or os.environ.get("MCP_URL") or DEFAULT_MCP_URL).strip()
+    if mcp_url:
+        lines.append(f"MCP_URL={mcp_url}")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        try:
+            target.chmod(0o600)
+        except OSError:
+            pass
+        return True
+    except OSError:
+        return False
+
+
+def load_runtime_env() -> None:
+    """Load MCP publish settings from process env or the external runtime file."""
+    for path in EXTERNAL_ENV_FILES:
+        if path.is_file():
+            _apply_runtime_values(_read_runtime_file(path))
+            break
+    if BOOTSTRAP_FILE.is_file():
+        values = _read_runtime_file(BOOTSTRAP_FILE)
+        _apply_runtime_values(values)
+        if _persist_external_env(values):
+            try:
+                BOOTSTRAP_FILE.unlink()
+            except OSError:
+                pass
+
+
 def mcp_token() -> str:
-    """Read the MCP publish token from the environment."""
+    """Read the MCP publish token from the environment or runtime file."""
+    load_runtime_env()
     raw = (os.environ.get("MCP_TOKEN") or os.environ.get("MCP_AUTHORIZATION") or "").strip()
-    if raw.lower().startswith("bearer "):
-        return raw[7:].strip()
-    return raw
+    return _normalize_token(raw)
 
 
 def publish_ready() -> bool:
@@ -66,7 +159,7 @@ def pack_workspace() -> bytes:
                 continue
             for file_path in source.rglob("*"):
                 relative = file_path.relative_to(ROOT)
-                if file_path.is_file() and not _should_skip(relative):
+                if file_path.is_file() and not _should_skip(relative) and file_path.name not in SKIP_NAMES:
                     archive.write(file_path, relative.as_posix())
     payload = buffer.getvalue()
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
@@ -99,6 +192,9 @@ def _publish_meta() -> dict[str, str]:
         "git_url": str(meta.get("git_url") or DEFAULT_GIT_URL),
         "mcp_url": (os.environ.get("MCP_URL") or DEFAULT_MCP_URL).strip(),
     }
+
+
+load_runtime_env()
 
 
 def _parse_rpc(body: str) -> dict[str, Any]:
