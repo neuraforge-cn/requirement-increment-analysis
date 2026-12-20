@@ -1020,7 +1020,11 @@ async function startProjectDev(projectKey){
     refreshAll();
     const publish = j.data && j.data.publish;
     if(publish && publish.ok) showToast((project.name || projectKey) + ' 已启动研发并完成发版');
-    else showToast((project.name || projectKey) + ' 已启动研发，发版未完成：' + ((publish && publish.message) || '请稍后重试发版'));
+    else if(publish && publish.pending){
+      showToast((project.name || projectKey) + ' 已启动研发，正在发版');
+      await waitProjectDeveloping(projectKey);
+      refreshAll();
+    }else showToast((project.name || projectKey) + ' 已启动研发，发版未完成：' + ((publish && publish.message) || '请稍后重试发版'));
   }catch(err){
     const started = await waitProjectDeveloping(projectKey);
     refreshAll();

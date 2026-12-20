@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -88,11 +89,29 @@ async def api_tech_selection(project_key: str, request: Request) -> JSONResponse
         return _from_store(exc)
 
 
+def _publish_in_background(note: str, project_key: str = "") -> None:
+    if project_key:
+        publish_after_start_dev(project_key)
+        return
+    try:
+        publish_workspace(note)
+    except StoreError:
+        return
+
+
 @app.post("/api/projects/{project_key}/start-dev")
 def api_start_dev(project_key: str) -> JSONResponse:
     try:
         result = start_development(project_key)
-        result["publish"] = publish_after_start_dev(project_key)
+        if publish_ready():
+            threading.Thread(
+                target=_publish_in_background,
+                args=(f"{project_key} 启动研发后发版", project_key),
+                daemon=True,
+            ).start()
+            result["publish"] = {"ok": False, "pending": True, "message": "正在发版"}
+        else:
+            result["publish"] = {"ok": False, "message": "未配置发版凭证"}
         return _ok(result)
     except StoreError as exc:
         return _from_store(exc)
@@ -103,7 +122,14 @@ def api_start_dev(project_key: str) -> JSONResponse:
 @app.post("/api/publish")
 def api_publish() -> JSONResponse:
     try:
-        return _ok(publish_workspace("手动触发发版"))
+        if not publish_ready():
+            raise StoreError("未配置发版凭证", 503)
+        threading.Thread(
+            target=_publish_in_background,
+            args=("手动触发发版",),
+            daemon=True,
+        ).start()
+        return _ok({"ok": False, "pending": True, "message": "正在发版"})
     except StoreError as exc:
         return _from_store(exc)
     except Exception:
