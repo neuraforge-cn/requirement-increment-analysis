@@ -13,11 +13,11 @@ import (
 
 func rootDir() string {
 	cwd, _ := os.Getwd()
-	if _, err := os.Stat(filepath.Join(cwd, "app", "index.html")); err == nil {
+	if _, err := os.Stat(filepath.Join(cwd, "index.html")); err == nil {
 		return cwd
 	}
 	parent := filepath.Dir(cwd)
-	if _, err := os.Stat(filepath.Join(parent, "app", "index.html")); err == nil {
+	if _, err := os.Stat(filepath.Join(parent, "index.html")); err == nil {
 		return parent
 	}
 	return cwd
@@ -32,8 +32,8 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 func main() {
 	root := rootDir()
 	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/app" || r.URL.Path == "/app/" {
-			http.ServeFile(w, r, filepath.Join(root, "app", "index.html"))
+		if r.URL.Path == "/" || r.URL.Path == "/index.html" || r.URL.Path == "/develop" || r.URL.Path == "/develop/" || r.URL.Path == "/app" || r.URL.Path == "/app/" {
+			http.ServeFile(w, r, filepath.Join(root, "index.html"))
 			return
 		}
 		if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/api/logo/history") {

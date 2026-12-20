@@ -177,17 +177,32 @@ def read_project_text(project_key: str, relative: str) -> str:
     return file_path.read_text(encoding="utf-8")
 
 
-def prototype_file(project_key: str) -> Path:
+PROTOTYPE_REL = "prototype/index.html"
+DEVELOP_REL = "develop/index.html"
+LEGACY_PROTOTYPE_REL = "index.html"
+LEGACY_DEVELOP_REL = "app/index.html"
+
+
+def _existing_project_file(project_key: str, relatives: tuple[str, ...], missing: str) -> Path:
     key = _safe_project_key(project_key)
-    file_path = (PROJECTS_DIR / key / "index.html").resolve()
-    if PROJECTS_DIR.resolve() not in file_path.parents or not file_path.is_file():
-        raise StoreError("页面不存在", 404)
-    return file_path
+    for relative in relatives:
+        file_path = (PROJECTS_DIR / key / relative).resolve()
+        if PROJECTS_DIR.resolve() in file_path.parents and file_path.is_file():
+            return file_path
+    raise StoreError(missing, 404)
+
+
+def prototype_file(project_key: str) -> Path:
+    return _existing_project_file(
+        project_key,
+        (PROTOTYPE_REL, LEGACY_PROTOTYPE_REL),
+        "页面不存在",
+    )
 
 
 def app_file(project_key: str) -> Path:
-    key = _safe_project_key(project_key)
-    file_path = (PROJECTS_DIR / key / "app" / "index.html").resolve()
-    if PROJECTS_DIR.resolve() not in file_path.parents or not file_path.is_file():
-        raise StoreError("研发应用尚未生成", 404)
-    return file_path
+    return _existing_project_file(
+        project_key,
+        (DEVELOP_REL, LEGACY_DEVELOP_REL),
+        "研发应用尚未生成",
+    )

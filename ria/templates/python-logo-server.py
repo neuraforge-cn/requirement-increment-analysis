@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
-APP = ROOT / "app" / "index.html"
+APP = ROOT / "index.html"
 HISTORY = ROOT / "data" / "logo_history.json"
 
 
@@ -29,7 +29,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path in {"/", "/index.html", "/app", "/app/"}:
+        if path in {"/", "/index.html", "/develop", "/develop/", "/app", "/app/"}:
             data = APP.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")

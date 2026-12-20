@@ -7,7 +7,7 @@ from typing import Any
 
 from ria.store import StoreError, read_project_json, write_project_json
 
-DATA_FILE = "data/workspace.json"
+DATA_FILE = "develop/data/workspace.json"
 TODAY = date.today().isoformat()
 STALE_DAYS = 7
 _MEMORY: dict[str, Any] | None = None

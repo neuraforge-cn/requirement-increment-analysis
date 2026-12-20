@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const appFile = path.join(root, "app", "index.html");
+const appFile = path.join(root, "index.html");
 const dataFile = path.join(root, "data", "workspace.json");
 const today = new Date().toISOString().slice(0, 10);
 
@@ -83,7 +83,7 @@ function readBody(req) {
 
 http.createServer(async (req, res) => {
   const url = req.url.split("?")[0];
-  if (req.method === "GET" && ["/", "/index.html", "/app", "/app/"].includes(url)) {
+  if (req.method === "GET" && ["/", "/index.html", "/develop", "/develop/", "/app", "/app/"].includes(url)) {
     send(res, 200, fs.readFileSync(appFile, "utf8"), "text/html; charset=utf-8");
     return;
   }

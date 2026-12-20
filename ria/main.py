@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from ria.apps import dockb, logo
@@ -140,6 +140,17 @@ def index() -> FileResponse:
 @app.get("/projects/{project_key}")
 @app.get("/projects/{project_key}/")
 @app.get("/projects/{project_key}/index.html")
+def prototype_legacy(project_key: str):
+    try:
+        prototype_file(project_key)
+        return RedirectResponse(url=f"/projects/{project_key}/prototype/", status_code=302)
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.get("/projects/{project_key}/prototype")
+@app.get("/projects/{project_key}/prototype/")
+@app.get("/projects/{project_key}/prototype/index.html")
 def prototype(project_key: str):
     try:
         return FileResponse(prototype_file(project_key))
@@ -150,6 +161,17 @@ def prototype(project_key: str):
 @app.get("/projects/{project_key}/app")
 @app.get("/projects/{project_key}/app/")
 @app.get("/projects/{project_key}/app/index.html")
+def developed_app_legacy(project_key: str):
+    try:
+        read_app_html(project_key)
+        return RedirectResponse(url=f"/projects/{project_key}/develop/", status_code=302)
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.get("/projects/{project_key}/develop")
+@app.get("/projects/{project_key}/develop/")
+@app.get("/projects/{project_key}/develop/index.html")
 def developed_app(project_key: str):
     try:
         return HTMLResponse(read_app_html(project_key))

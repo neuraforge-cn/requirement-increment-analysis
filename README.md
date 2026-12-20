@@ -23,7 +23,7 @@
 ## 功能
 
 - **多项目管理**：项目作为逻辑条目隔离，各有独立原型路径、负责人与基线提交。项目卡片点击不跳转；查看原型请点「原型页面」，查看该项目需求请点「需求清单」。
-- **启动研发**：项目状态分为原型阶段、启动研发、已交付；默认按静态站点启动，启动后生成可运行研发应用。
+- **启动研发**：项目状态分为原型阶段、启动研发、已交付；默认按静态站点启动。原型放在 `projects/<key>/prototype/`，启动后把可运行研发代码生成到 `projects/<key>/develop/`。
 - **技术选型**：全部默认静态站点，并以标签展示架构与前端。点「修改技术选型」可改为 BS 架构，再选择 Python / Node.js / Go。静态站点不需要选择服务端技术栈。前端仅允许原生 HTML/JS，禁止使用需要 node_modules 依赖的语言或框架。
 - **三段式记录**：原始需求（原文）→ 改造前基线快照 → 改造后全面理解。
 - **项目绑定**：需求必须明确提示归属项目后才能登记到该项目；未明确归属的，视为项目管理平台自身需求，不做登记。
@@ -55,8 +55,12 @@ requirement-increment-analysis/
 │   ├── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 │   └── tech_catalog.json            # 技术选型目录
 ├── projects/
-│   ├── logo-generator/index.html     # Logo 自动生成软件原型
-│   └── doc-kb-manager/index.html    # 研发文档与知识库优化平台原型
+│   ├── logo-generator/
+│   │   ├── prototype/index.html     # Logo 自动生成软件原型
+│   │   └── develop/                 # 启动研发后生成的研发代码
+│   └── doc-kb-manager/
+│       ├── prototype/index.html     # 研发文档与知识库优化平台原型
+│       └── develop/                 # 启动研发后生成的研发代码
 ├── README.md
 ├── AGENT.md                         # 新接手 Agent 标准化作业流程
 └── .mcp-publish.json                # MCP 发布元数据（服务回写）

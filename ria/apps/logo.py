@@ -18,7 +18,7 @@ PALETTES = [
 ]
 STYLE_CYCLE = ["letter", "emblem", "geometric", "wordmark"]
 STYLE_LABEL = {"letter": "字母标", "emblem": "徽章标", "geometric": "几何标", "wordmark": "文字标"}
-HISTORY_FILE = "data/logo_history.json"
+HISTORY_FILE = "develop/data/logo_history.json"
 
 
 def _hash_str(value: str) -> int:

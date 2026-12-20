@@ -4,7 +4,7 @@ const fs = require("fs");
 const path = require("path");
 
 const root = path.resolve(__dirname, "..");
-const appFile = path.join(root, "app", "index.html");
+const appFile = path.join(root, "index.html");
 const historyFile = path.join(root, "data", "logo_history.json");
 
 function readJson(file, fallback) {
@@ -18,7 +18,7 @@ function send(res, status, payload, type) {
 
 http.createServer((req, res) => {
   const url = req.url.split("?")[0];
-  if (req.method === "GET" && ["/", "/index.html", "/app", "/app/"].includes(url)) {
+  if (req.method === "GET" && ["/", "/index.html", "/develop", "/develop/", "/app", "/app/"].includes(url)) {
     send(res, 200, fs.readFileSync(appFile, "utf8"), "text/html; charset=utf-8");
     return;
   }

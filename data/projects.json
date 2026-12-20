@@ -9,7 +9,7 @@
       "owner": "产品组",
       "status": "prototype",
       "desc": "输入品牌名与关键词，规则化生成多套候选 Logo，支持深浅背景预览与 SVG 下载的原型。",
-      "prototype": "projects/logo-generator/index.html",
+      "prototype": "projects/logo-generator/prototype/index.html",
       "app": "",
       "techSelection": {
         "architecture": "static",
@@ -29,7 +29,7 @@
       "owner": "研发效能组",
       "status": "prototype",
       "desc": "集中沉淀研发文档与知识库条目，按知识规则比对正文、章节、术语、时效与关联，给出可采纳的优化建议并追踪更新记录。",
-      "prototype": "projects/doc-kb-manager/index.html",
+      "prototype": "projects/doc-kb-manager/prototype/index.html",
       "app": "",
       "techSelection": {
         "architecture": "static",

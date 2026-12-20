@@ -24,7 +24,7 @@
 | MCP 端点 | `http://8.145.62.249:9410/mcp` |
 | 对外入口 | `http://8.145.62.249:9410/s/requirement-increment-analysis/` |
 | 服务端根目录 | `/www/wwwroot/apps/requirement-increment-analysis` |
-| 原型访问前缀 | `http://8.145.62.249:9410/s/requirement-increment-analysis/projects/<key>/` |
+| 原型访问前缀 | `http://8.145.62.249:9410/s/requirement-increment-analysis/projects/<key>/prototype/` |
 | JSON 写接口 | 页面登记 `POST /api/increments`；兼容通道同域 `POST mcp/json`（免 token；契约见 §5） |
 
 **凭证约定（红线）**
@@ -54,8 +54,11 @@ requirement-increment-analysis/
 │   ├── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 │   └── tech_catalog.json            # 技术选型目录
 └── projects/
-    ├── <project-key>/index.html    # 各项目独立原型页
-    └── <project-key>/app/index.html # 启动研发后生成的应用页
+    ├── <project-key>/prototype/index.html # 各项目独立原型页
+    └── <project-key>/develop/             # 启动研发后生成的研发代码
+        ├── index.html                     # 研发应用入口
+        ├── server/                        # BS 架构服务端代码
+        └── data/                          # 研发业务数据
 ```
 
 ### 3.1 项目对象（`data/projects.json`，页面启动后加载）
@@ -68,10 +71,10 @@ requirement-increment-analysis/
 | `owner` | 负责人 / 团队 |
 | `status` | `prototype` 原型阶段 · `developing` 启动研发 · `delivered` 已交付；历史值 `active` 视为原型阶段 |
 | `techSelection` | 技术选型：`architecture`（`static` / `bs`）/ `frontend`（仅 `native-js`）/ `serverStack`（BS 时为 `python` / `nodejs` / `go`）/ `note` / `selectedAt`；缺省或未写入时按静态站点处理 |
-| `app` | 启动研发后生成的应用路径，形如 `projects/<key>/app/index.html` |
+| `app` | 启动研发后生成的应用路径，形如 `projects/<key>/develop/index.html` |
 | `startedAt` | 启动研发日期 `YYYY-MM-DD` |
 | `desc` | 一句话简介 |
-| `prototype` | 原型相对路径，形如 `projects/<key>/index.html` |
+| `prototype` | 原型相对路径，形如 `projects/<key>/prototype/index.html` |
 | `baselineCommit` | 该项目当前分析所依据的基线提交号 |
 | `updatedAt` | 最近更新日期 `YYYY-MM-DD` |
 
@@ -164,7 +167,7 @@ requirement-increment-analysis/
 基于最新基线，在 `beforeSummary` 记录改造前原型 / 需求现状快照（新增项目可写空基线说明）。
 
 ### 步骤 4 · 改造原型 / 需求
-- **新项目**：新建 `projects/<key>/index.html`，在 `data/projects.json` 增加条目。
+- **新项目**：新建 `projects/<key>/prototype/index.html`，在 `data/projects.json` 增加条目。
 - **已有项目**：改造对应原型页与需求描述。
 - 遵循第 7 节代码约束。
 
@@ -264,7 +267,7 @@ requirement-increment-analysis/
 ## 6. 新增项目 / 新增增量记录规范
 
 ### 6.1 新增一个项目
-1. 目录：`projects/<key>/index.html`，`<key>` 用 kebab-case，与现有项目不重名。
+1. 目录：`projects/<key>/prototype/index.html`，`<key>` 用 kebab-case，与现有项目不重名。
 2. `data/projects.json` 追加：补齐 3.1 全部字段；`prototype` 指向新原型路径；`baselineCommit` 取当前依据基线。
 3. 原型页可独立运行：内联 CSS/JS，相对路径引用本仓库资源；不依赖外部构建。
 4. 同步 `data/projects.json`。
@@ -285,7 +288,7 @@ requirement-increment-analysis/
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
 - **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`。前端不持有 token。
-- **启动研发**：技术选型默认静态站点，页面以标签展示，可通过「修改技术选型」改成 BS。启动后生成 `projects/<key>/app/`。静态站点不选择服务端技术栈，启动后复制原型页；BS 架构必须选择 Python / Node.js / Go，并生成对应服务端文件。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。
+- **启动研发**：技术选型默认静态站点，页面以标签展示，可通过「修改技术选型」改成 BS。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。
 
