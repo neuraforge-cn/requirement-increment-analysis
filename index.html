@@ -149,6 +149,16 @@
   .modal-head h3{font-size:16px}
   .modal-close{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px;line-height:1;flex:none}
   .modal-close:hover{border-color:var(--accent)}
+  #tech-modal .modal-card{max-width:560px;padding:22px}
+  #tech-modal .src-note{margin:0 0 16px;line-height:1.6}
+  .tech-form{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+  .tech-form .form-field.full{grid-column:1/-1}
+  .tech-form .form-field select,.tech-form .form-field textarea{width:100%}
+  .tech-form .form-field .err:empty{display:none;min-height:0}
+  .tech-locked{display:flex;align-items:center;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);color:var(--text);font-size:14px}
+  #tech-frontend[hidden]{display:none}
+  #tech-modal .form-actions{margin-top:4px}
+  @media (max-width:640px){ .tech-form{grid-template-columns:1fr} }
   .kv{display:grid;grid-template-columns:160px 1fr;gap:10px;padding:8px 0}
   .kv .k{color:var(--muted);font-size:13px}
   .about p{margin:10px 0;color:var(--muted)}
@@ -383,14 +393,16 @@
       <h3 id="tech-modal-title">技术选型</h3>
       <button class="modal-close" id="tech-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note" id="tech-modal-note">默认静态站点。可改为 BS 架构后再选择服务端技术栈。静态站点不需要选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。</p>
-    <div class="form-field"><label for="tech-architecture">架构</label><select id="tech-architecture"></select><div class="err" id="err-tech-architecture"></div></div>
-    <div class="form-field"><label for="tech-frontend">前端</label><select id="tech-frontend"></select><div class="err" id="err-tech-frontend"></div></div>
-    <div class="form-field" id="tech-server-field" hidden><label for="tech-server">服务端技术栈</label><select id="tech-server"></select><div class="err" id="err-tech-server"></div></div>
-    <div class="form-field"><label for="tech-note">选型说明</label><textarea id="tech-note" placeholder="请输入选型说明"></textarea></div>
-    <div class="form-actions">
-      <button class="btn" id="btn-save-tech" type="button">保存选型</button>
-      <button class="btn ghost" id="btn-cancel-tech" type="button">取消</button>
+    <p class="src-note" id="tech-modal-note">默认静态站点。可改为 BS 架构后再选择服务端技术栈。静态站点不需要选择服务端技术栈。前端固定为原生 HTML/JS。</p>
+    <div class="tech-form">
+      <div class="form-field"><label for="tech-architecture">架构</label><select id="tech-architecture"></select><div class="err" id="err-tech-architecture"></div></div>
+      <div class="form-field"><label for="tech-frontend">前端</label><div class="tech-locked" id="tech-frontend-label">原生 HTML/JS</div><select id="tech-frontend" hidden></select><div class="err" id="err-tech-frontend"></div></div>
+      <div class="form-field full" id="tech-server-field" hidden><label for="tech-server">服务端技术栈</label><select id="tech-server"></select><div class="err" id="err-tech-server"></div></div>
+      <div class="form-field full"><label for="tech-note">选型说明</label><textarea id="tech-note" placeholder="请输入选型说明"></textarea></div>
+      <div class="form-actions">
+        <button class="btn" id="btn-save-tech" type="button">保存选型</button>
+        <button class="btn ghost" id="btn-cancel-tech" type="button">取消</button>
+      </div>
     </div>
   </div>
 </div>
@@ -950,6 +962,7 @@ function openTechModal(projectKey){
   const current = resolvedTech(project.techSelection || (TECH_CATALOG.recommended||{})[projectKey]);
   $('tech-architecture').value = current.architecture || 'static';
   $('tech-frontend').value = current.frontend || 'native-js';
+  $('tech-frontend-label').textContent = techName(TECH_CATALOG.frontend, $('tech-frontend').value || 'native-js') || '原生 HTML/JS';
   $('tech-server').value = current.serverStack || '';
   $('tech-note').value = current.note || '';
   $('tech-modal-title').textContent = '修改技术选型 · ' + (project.name || projectKey);
