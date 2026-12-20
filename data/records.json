@@ -81,6 +81,37 @@
         "branch": "main",
         "baseCommit": "a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c"
       }
+    },
+    {
+      "id": "INC-004",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "你是一名高级研发工程师，现在改成python 工程后，请做架构优化和业务交互优化",
+      "changeType": "refine",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.3",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20",
+      "beforeSummary": "Python 工程已能提供管理台与原型，但后端仍是路由直接读写 JSON：登记依赖前端整文件覆盖，写入无原子替换；页面缺少加载失败提示、筛选重置、页签地址同步，登记成功后也不会回到清单定位新记录。",
+      "afterSummary": "目标：在保持单文件原生管理台和 JSON 存储的前提下，把 Python 工程拆成路由、领域服务与存储三层，并补齐管理台业务交互。落地方案：store 负责路径校验与原子写入，service 负责 bootstrap、字段校验、顺序编号和登记，main 提供 /api/bootstrap、/api/increments 与兼容 mcp/json。管理台增加加载/失败重试、草稿重写、筛选重置、项目卡片进入清单、页签 hash、表单字段校验，以及登记成功后跳转清单并展开新记录。边界：不引入新前端框架，不改种子需求原文，不把表单增量写入 requirements.json。",
+      "impact": "调整 ria 分层与登记接口；管理台交互与 README/AGENT 说明同步更新。",
+      "affectedFiles": [
+        "ria/main.py",
+        "ria/service.py",
+        "ria/store.py",
+        "index.html",
+        "README.md",
+        "AGENT.md",
+        "data/records.json",
+        "data/requirements.json",
+        "data/cache_meta.json"
+      ],
+      "note": "Python 工程架构与业务交互优化",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "app",
+        "baseCommit": "21ef4d7ec2ca1be9ecb0288136b6c235bc4825dd"
+      }
     }
   ]
 }

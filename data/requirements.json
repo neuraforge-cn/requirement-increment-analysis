@@ -38,6 +38,18 @@
       "versionTag": "v0.2",
       "owner": "研发效能组",
       "createdAt": "2026-12-20"
+    },
+    {
+      "id": "INC-004",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "你是一名高级研发工程师，现在改成python 工程后，请做架构优化和业务交互优化",
+      "changeType": "refine",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.3",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20"
     }
   ]
 }

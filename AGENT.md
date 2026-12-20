@@ -11,7 +11,7 @@
 ## 1. 目标与产物
 
 - **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。
-- **站点产物**：Python Web 工程。`app.py` 启动 FastAPI，管理台页面为 `index.html`（原生 JS、无构建工具）；清单由 `/api/bootstrap` 与 `data/*.json` 提供，登记条目经同域 `mcp/json` 写入 `data/manual_increments.json`。
+- **站点产物**：Python Web 工程。`start.py` 启动 FastAPI，管理台页面为 `index.html`（原生 JS、无构建工具）；清单由 `/api/bootstrap` 与 `data/*.json` 提供，登记条目经 `POST /api/increments` 写入 `data/manual_increments.json`。
 - **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 的 `deploy_web_project` 覆盖发布为 Python Web 工程。写入任务开工前必须比较当前分支是否落后，落后则先同步最新代码；发布成功后若服务端向当前分支写入了新提交，必须再次检查本地分支是否落后，落后则自动同步。
 
 ## 2. 接入信息（环境常量）
@@ -25,7 +25,7 @@
 | 对外入口 | `http://8.145.62.249:9410/s/requirement-increment-analysis/` |
 | 服务端根目录 | `/www/wwwroot/apps/requirement-increment-analysis` |
 | 原型访问前缀 | `http://8.145.62.249:9410/s/requirement-increment-analysis/projects/<key>/` |
-| JSON 写接口 | 同域 `POST mcp/json`（由本 Python 工程提供，免 token；契约见 §5） |
+| JSON 写接口 | 页面登记 `POST /api/increments`；兼容通道同域 `POST mcp/json`（免 token；契约见 §5） |
 
 **凭证约定（红线）**
 
@@ -40,7 +40,7 @@ requirement-increment-analysis/
 ├── app.py                           # 本地兼容入口
 ├── app.json                         # Web 发布描述，runtime=python，command=python3 start.py
 ├── requirements.txt                 # Python 依赖
-├── ria/                             # FastAPI 应用与 JSON 存储
+├── ria/                             # FastAPI 应用、领域服务与 JSON 存储
 ├── index.html                       # 管理台页面（启动后从 /api/bootstrap 加载数据）
 ├── README.md                        # 项目说明
 ├── AGENT.md                         # 本文件：新 Agent 作业流程
@@ -107,7 +107,7 @@ requirement-increment-analysis/
 
 - 页面对应物：种子基线来自 `data/records.json`，已入库手动增量启动时从 `data/manual_increments.json` 拉取回填，`localStorage` 保存浏览器本地草稿 `draft`；`allRecords()` 按 `seed → manual → draft` 合并去重，**仅用于清单视图浏览**，不落盘为 `requirements.json`。
 - 来源标记：`seed` 种子基线（已入库）、`manual` 手动增量（已入库）、`draft` 本地草稿（仅浏览器，降级兜底）。
-- 表单提交时：前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加条目，再 POST `/mcp/json` **整文件覆盖**写回；**不回写 `data/requirements.json`**。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
+- 表单提交时：前端 POST `/api/increments`，由服务端校验字段、分配顺序编号并原子写入 `data/manual_increments.json`；**不回写 `data/requirements.json`**。同域 `POST /mcp/json` 仍保留整文件覆盖契约，供发布侧或兼容写入。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
 
 ## 4. 标准工作闭环（每次任务按序执行）
 
@@ -151,7 +151,7 @@ requirement-increment-analysis/
 5. **本地清单查不到目标需求时先触发推送**：若要实现的需求在本地 `records.json` / `manual_increments.json` / `requirements.json` 中都不存在，不要直接判定为新需求——该需求可能已在服务器上、但尚未推送到 GitHub。此时先调一次 `deploy_web_project` 发布一版，触发服务器 → GitHub 推送同步，再 `pull_github_archive` 拉取最新核对，确认确实缺失后再新建记录。
 
 ### 步骤 2 · 登记原始需求
-- 增量需求有两种来源：① 页面「登记增量」表单录入，经同域 `mcp/json` 写入服务端 `data/manual_increments.json`，失败时暂存 `localStorage` 草稿；② 对话过程中沉淀，由助手写入 `data/records.json`。
+- 增量需求有两种来源：① 页面「登记增量」表单录入，经 `POST /api/increments` 写入服务端 `data/manual_increments.json`，失败时暂存 `localStorage` 草稿；② 对话过程中沉淀，由助手写入 `data/records.json`。
 - 无论哪种来源，都逐字记录用户原始说法到 `rawReq`；后续理解与改造均以此为准。
 
 ### 步骤 3 · 写改造前基线
@@ -252,7 +252,8 @@ requirement-increment-analysis/
   - `content`：**JSON 序列化后的字符串**（二次转义），不是对象；写入前服务端校验 JSON 合法性。
   - 行为：文件不存在则创建并补齐目录；已存在则**整文件覆盖替换**为本次提交的 JSON（不做字段合并）；落盘为缩进规范 JSON。只提交部分字段会清除旧字段。
 - 返回：成功 `{ "code": 0, "message": "ok", "data": { project_name, path, created, content } }`；参数不合法 `422 { "code": 422, "message": "请求参数不正确" }`。
-- 前端对接顺序（仅 `manual_increments.json`）：GET 当前清单 → 内存按 id 去重 → POST **整份对象**作为 `content` 覆盖回写；必须带全顶层字段（`repo` / `branch` / `source` / 元数据等）与完整数组。`requirements.json` 为种子基线只读镜像，**不经此接口写入**。
+- 前端登记优先走 `POST /api/increments`：提交业务字段，服务端分配 `INC-xxx` 并返回写入后的记录与完整手动增量文档。
+- 兼容通道（仅 `manual_increments.json`）：GET 当前清单 → 内存按 id 去重 → POST **整份对象**作为 `content` 覆盖回写；必须带全顶层字段（`repo` / `branch` / `source` / 元数据等）与完整数组。`requirements.json` 为种子基线只读镜像，**不经此接口写入**。
 
 ## 6. 新增项目 / 新增增量记录规范
 
@@ -268,7 +269,7 @@ requirement-increment-analysis/
 3. `affectedFiles` 列出本次真实改动文件；`githubRef.baseCommit` 填本次分析所依据的提交号。
 4. 同步 `data/records.json`。
 5. 若项目为本次新增，先按 6.1 建项目条目，再挂增量记录。
-6. 页面表单条目经 `/mcp/json` 直接写入 `data/manual_increments.json`，**不进入** `data/requirements.json`；写入失败时先落 `localStorage`（`draft`），恢复后再升格进 `MANUAL` 与手动增量文件。
+6. 页面表单条目经 `POST /api/increments` 写入 `data/manual_increments.json`，**不进入** `data/requirements.json`；写入失败时先落 `localStorage`（`draft`），恢复后再升格进 `MANUAL` 与手动增量文件。
 
 ## 7. 代码与原型约束
 
@@ -276,7 +277,7 @@ requirement-increment-analysis/
 - **页面仍单文件**：管理台与各原型页保持一个 `.html`；CSS 写 `<style>`、JS 写 `<script>` 内联块，不拆 `.js` / `.css`，不引入前端构建工具。
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
-- **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；写操作仅走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。前端不持有 token。
+- **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。前端不持有 token。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。
 
@@ -329,7 +330,7 @@ zip -r requirement-increment-analysis.zip \
 
 - **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
 - **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
-- **本地草稿仅为降级兜底**：`/mcp/json` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；手动增量以服务端 `data/manual_increments.json` 为准，种子基线以 `data/requirements.json`（对齐 `SEED`）为准，升格进 `MANUAL` / `SEED` 后随整包发布。
+- **本地草稿仅为降级兜底**：`/api/increments` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；手动增量以服务端 `data/manual_increments.json` 为准，种子基线以 `data/requirements.json`（对齐 `SEED`）为准，升格进 `MANUAL` / `SEED` 后随整包发布。
 - **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
 - **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
 - **拉取返回空 / 无归档**：检查 `project_name` 拼写、仓库是否私有、凭证是否有效；直连端点，不走代理。

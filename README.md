@@ -1,6 +1,6 @@
 # 需求增量更新与分析 · 多项目管理台（requirement-increment-analysis）
 
-单仓库多项目的**需求管理与原型设计** Python Web 工程。所有业务项目都作为逻辑条目维护在本仓库内，**不单独开设 GitHub 仓库**。入口由 `app.py` 启动 FastAPI 服务，管理台页面为 `index.html`；清单从 `data/*.json` 读取，「登记增量」表单通过同域 `mcp/json` 写入 `data/manual_increments.json`，接口不可用时降级为浏览器本地草稿。
+单仓库多项目的**需求管理与原型设计** Python Web 工程。所有业务项目都作为逻辑条目维护在本仓库内，**不单独开设 GitHub 仓库**。入口由 `start.py` / `app.py` 启动 FastAPI 服务：`ria/main.py` 负责路由，`ria/service.py` 负责清单聚合与登记校验，`ria/store.py` 负责 JSON 原子读写。管理台页面为 `index.html`；清单从 `/api/bootstrap` 读取，「登记增量」表单通过 `POST /api/increments` 写入 `data/manual_increments.json`，接口不可用时降级为浏览器本地草稿。
 
 > **新接手的 Agent**：先读 [`AGENT.md`](./AGENT.md)，其中固化了写入前分支同步 → 基线校验 → 需求沉淀 → 原型改造 → 理解回填 → 种子数据同步 → 自检 → MCP 发布 → 本地分支同步 → 线上复核的标准闭环、数据模型、MCP 工具契约与红线清单。
 
@@ -18,7 +18,7 @@
 8. **发布**：调用 MCP `deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
 9. **发布后同步本地分支**：`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则自动快进同步，再做线上复核。
 
-> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、3 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
+> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、4 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
 
 ## 功能
 
@@ -37,8 +37,9 @@ requirement-increment-analysis/
 ├── app.json                         # Web 发布描述：runtime=python，command=python3 start.py
 ├── requirements.txt                 # Python 依赖
 ├── ria/                             # FastAPI 应用与 JSON 存储
-│   ├── main.py
-│   └── store.py
+│   ├── main.py                      # 路由与页面入口
+│   ├── service.py                   # 清单聚合、登记校验与编号分配
+│   └── store.py                     # JSON 读取与原子写入
 ├── index.html                       # 管理台页面（原生 JS，启动后从 /api/bootstrap 加载数据）
 ├── data/
 │   ├── projects.json                # 项目元数据
@@ -86,12 +87,12 @@ python start.py
 ### 需求与增量数据文件
 
 - **`data/requirements.json`（全量需求清单 · 种子基线）**：仅收录种子 / 正式基线需求，每条含需求描述、类型 `changeType`、完成状态 `status`、优先级、来源 `source`；**不收录表单登记的手动增量**，表单不写入该文件。
-- **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；提交时先 GET 当前清单，内存按 id 去重追加，再经同域 `mcp/json` 整文件覆盖写回；写入失败时降级为浏览器本地草稿。
+- **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；页面 POST `/api/increments`，由服务端校验并分配编号后原子写入；写入失败时降级为浏览器本地草稿。
 - 发布时整包上传，两份 JSON 随仓库进入最新版本；本地清单查不到目标需求时，先发布一版触发服务器 → GitHub 推送，再拉取核对，避免把服务器已有内容误判为缺失。
 
 ## 更新方式
 
-1. **页面内登记**：表单填写后，前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加，再 POST 同域 `mcp/json` 整文件覆盖写回（不做字段合并）；**不回写 `data/requirements.json`**，手动增量只进 `manual_increments.json`。
+1. **页面内登记**：表单填写后，前端 POST `/api/increments`。服务端校验归属项目、原文、类型、状态与优先级，分配顺序编号 `INC-xxx`，再原子写入 `data/manual_increments.json`；**不回写 `data/requirements.json`**。同域 `mcp/json` 仍可用于整文件覆盖写入。
 2. **降级兜底**：接口不可用或写入报错时，条目暂存浏览器 localStorage 草稿，可导出 JSON / Markdown 存档，也可清空草稿。
 3. **重新打包发布**：经 MCP `deploy_web_project` 覆盖发布；服务端已写入的条目在下次整包发布前应先拉取核对，避免被仓库旧清单覆盖。
 

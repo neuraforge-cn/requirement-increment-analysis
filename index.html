@@ -108,8 +108,18 @@
   .form-field input,.form-field select,.form-field textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
   .form-field textarea{resize:vertical;min-height:72px}
   .form-field.full{grid-column:1/-1}
+  .form-field .err{color:var(--danger);font-size:12px;min-height:16px}
   .form-actions{grid-column:1/-1;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
   .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:10px 18px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px}
+  .banner{display:none;margin-bottom:16px;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+  .banner.show{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+  .banner.error{border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.08)}
+  .banner.warn{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.08)}
+  .banner.ok{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.08)}
+  .toast{position:fixed;right:20px;bottom:20px;z-index:60;display:none;max-width:360px;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.28)}
+  .toast.show{display:block}
+  .proj{cursor:pointer}
+  .proj a{cursor:pointer}
   .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
   .btn.danger{background:rgba(239,68,68,.15);color:var(--danger)}
   .form-actions .hint{color:var(--muted);font-size:13px}
@@ -168,6 +178,8 @@
 </nav>
 
 <main class="wrap">
+  <div class="banner" id="page-banner"></div>
+  <div class="banner warn" id="draft-banner"></div>
 
   <!-- ===== 项目总览 ===== -->
   <section class="view active" id="view-overview">
@@ -188,6 +200,7 @@
       <select id="f-project"><option value="">全部项目</option></select>
       <select id="f-type"><option value="">全部类型</option></select>
       <select id="f-status"><option value="">全部状态</option></select>
+      <button class="btn ghost" id="btn-reset-filter" type="button">重置</button>
     </div>
     <div class="req-list" id="req-list"></div>
     <div class="empty" id="list-empty" style="display:none">没有匹配当前筛选条件的增量条目。</div>
@@ -200,8 +213,9 @@
     </div>
     <form class="increment" id="increment-form" onsubmit="return false">
       <div class="form-field">
-        <label>归属项目</label>
+        <label for="r-project">归属项目</label>
         <select id="r-project" required></select>
+        <div class="err" id="err-project"></div>
       </div>
       <div class="form-field">
         <label>变更类型</label>
@@ -230,8 +244,9 @@
         </select>
       </div>
       <div class="form-field full">
-        <label>原始需求描述（原文保留，不改写）</label>
-        <textarea id="r-raw" placeholder="收到需求时的原始说法，逐字记录，后续理解与改造都以此为准" required></textarea>
+        <label for="r-raw">原始需求描述（原文保留，不改写）</label>
+        <textarea id="r-raw" placeholder="请输入原始需求描述" required></textarea>
+        <div class="err" id="err-raw"></div>
       </div>
       <div class="form-field full">
         <label>改造前基线（基于最新代码的原型 / 需求现状快照）</label>
@@ -259,10 +274,11 @@
       </div>
       <div class="form-actions">
         <button class="btn" id="btn-add" type="button">登记增量</button>
+        <button class="btn ghost" id="btn-reset-form" type="button">重置</button>
         <button class="btn ghost" id="btn-export-json" type="button">导出 records.json</button>
         <button class="btn ghost" id="btn-export-md" type="button">导出 Markdown 纪要</button>
         <button class="btn danger" id="btn-clear" type="button">清空本地草稿</button>
-        <span class="hint">登记条目仅写入服务端 <code>data/manual_increments.json</code>；<code>requirements.json</code> 为种子基线需求清单，表单不写入。写入失败时暂存为浏览器本地草稿。</span>
+        <span class="hint">登记条目由服务端分配编号并写入 <code>data/manual_increments.json</code>；<code>requirements.json</code> 为种子基线需求清单，表单不写入。写入失败时暂存为浏览器本地草稿。</span>
       </div>
     </form>
   </section>
@@ -290,7 +306,7 @@
   <section class="view about" id="view-about">
     <div class="panel">
       <h3>站点说明</h3>
-      <p>本站点是「需求管理与原型设计」的多项目管理台，由 Python 工程提供页面与数据接口。清单从服务端 JSON 读取，登记条目通过同域 <code>mcp/json</code> 写入 <code>data/manual_increments.json</code>。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
+      <p>本站点是「需求管理与原型设计」的多项目管理台，由 Python 工程提供页面与数据接口。清单从 <code>/api/bootstrap</code> 读取，登记条目通过 <code>POST /api/increments</code> 写入 <code>data/manual_increments.json</code>。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
       <ul>
         <li><b>原始需求</b>：登记时逐字保留用户原始描述，后续理解与改造均以此为准。</li>
         <li><b>改造前基线</b>：基于最新 main 分支代码，记录原型 / 需求现状快照。</li>
@@ -324,7 +340,7 @@
         <tr>
           <td><code>data/manual_increments.json</code></td>
           <td>页面「登记增量」表单录入（<code>MANUAL</code>）</td>
-          <td>提交时经同域 <code>mcp/json</code> 整文件覆盖写入；失败降级浏览器本地草稿</td>
+          <td>页面登记走 <code>POST /api/increments</code>；兼容通道仍可用同域 <code>mcp/json</code> 整文件覆盖；失败降级浏览器本地草稿</td>
           <td>手动增量完整记录：原始需求 → 改造前基线 → 改造后理解。</td>
         </tr>
         <tr>
@@ -350,6 +366,7 @@
     <p>需求增量更新与分析 · 单仓库多项目管理台 · 数据用于内部版本演进梳理，关键口径请结合仓库最新代码复核。</p>
   </div>
 </footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 /* ==================== 字典 ==================== */
@@ -367,10 +384,11 @@ const STATUS_META = {
 };
 const REPO = 'neuraforge-cn/requirement-increment-analysis';
 let BRANCH = 'app';
-const BASE_COMMIT = 'd36639aaf64c6c33d75c9ac4a68303cbc1f421f';
+let BASE_COMMIT = 'd36639aaf64c6c33d75c9ac4a68303cbc1f421f';
 /* 本次分析所依据的最新已拉取基线（HEAD），用于新记录回溯。 */
-const HEAD_COMMIT = 'a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c';
+let HEAD_COMMIT = 'a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c';
 const STORE_KEY = 'ria-records-v2';
+const INCREMENTS_ENDPOINT = () => appUrl('api/increments');
 
 /* 服务端 JSON 写入通道：同域 mcp/json（由本 Python 工程提供，免 token）。
    契约：POST { project_name, path(项目内 .json 相对路径), content(JSON 字符串) }；
@@ -431,8 +449,45 @@ async function loadServerData(){
   const manualRecords = boot.manual && Array.isArray(boot.manual.records) ? boot.manual.records : [];
   manualRecords.forEach(x=>MANUAL.push({...x, source:'manual'}));
   if(boot.cache && boot.cache.cachedCommit){
+    HEAD_COMMIT = boot.cache.cachedCommit;
+    BASE_COMMIT = boot.cache.cachedCommit;
     const commitNode = document.getElementById('baseline-commit');
     if(commitNode) commitNode.textContent = boot.cache.cachedCommit;
+  }
+}
+function showBanner(id, html, kind){
+  const node = $(id);
+  if(!node) return;
+  node.className = 'banner show' + (kind ? ' ' + kind : '');
+  node.innerHTML = html;
+}
+function hideBanner(id){
+  const node = $(id);
+  if(!node) return;
+  node.className = 'banner';
+  node.innerHTML = '';
+}
+function showToast(message){
+  const node = $('toast');
+  node.textContent = message;
+  node.classList.add('show');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(()=>node.classList.remove('show'), 2800);
+}
+function setFieldError(id, message){
+  const node = $(id);
+  if(node) node.textContent = message || '';
+}
+function switchView(name, pushHash){
+  const btn = document.querySelector('.tab-btn[data-view="'+name+'"]');
+  if(!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  btn.classList.add('active');
+  $('view-'+name).classList.add('active');
+  if(location.hash !== '#'+name){
+    if(pushHash) history.pushState(null, '', '#'+name);
+    else history.replaceState(null, '', '#'+name);
   }
 }
 function allRecords(){
@@ -472,7 +527,7 @@ function renderProjects(records){
   $('proj-grid').innerHTML = PROJECTS.map(p=>{
     const rs = records.filter(r=>r.projectKey===p.key);
     const done = rs.filter(r=>r.status==='completed').length;
-    return `<div class="proj">
+    return `<div class="proj" data-project="${escapeHtml(p.key)}" tabindex="0" role="button" aria-label="查看${escapeHtml(p.name)}的增量清单">
       <div class="proj-head">
         <div>
           <div class="proj-name">${escapeHtml(p.name)}</div>
@@ -531,11 +586,31 @@ function renderOverview(records){
 
 /* ==================== 清单 ==================== */
 function initFilters(records){
+  const reset=(sel, placeholder)=>{ sel.innerHTML = placeholder ? `<option value="">${placeholder}</option>` : ''; };
   const fill=(sel,values,labelOf)=>values.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=labelOf?labelOf(v):v;sel.appendChild(o);});
+  reset($('f-project'), '全部项目');
+  reset($('f-type'), '全部类型');
+  reset($('f-status'), '全部状态');
+  reset($('r-project'));
   fill($('f-project'), PROJECTS.map(p=>p.key), k=>projectByKey(k).name);
   fill($('f-type'), Object.keys(TYPE_META), v=>TYPE_META[v].label);
   fill($('f-status'), Object.keys(STATUS_META), v=>STATUS_META[v].label);
   fill($('r-project'), PROJECTS.map(p=>p.key), k=>projectByKey(k).name);
+}
+function resetFilters(){
+  $('search').value = '';
+  $('f-project').value = '';
+  $('f-type').value = '';
+  $('f-status').value = '';
+  renderList();
+}
+function openProjectList(projectKey){
+  $('search').value = '';
+  $('f-type').value = '';
+  $('f-status').value = '';
+  $('f-project').value = projectKey || '';
+  switchView('list', true);
+  renderList();
 }
 
 function applyFilters(records){
@@ -557,7 +632,7 @@ function recordCard(r){
   const files = (r.affectedFiles&&r.affectedFiles.length)? r.affectedFiles.map(escapeHtml).join('、'):'—';
   const impact = r.impact?`<div class="impact">⚠ ${escapeHtml(r.impact)}</div>`:'';
   return `<div class="req" data-id="${r.id}">
-    <div class="req-head" onclick="this.parentElement.classList.toggle('open')">
+    <div class="req-head" tabindex="0" role="button" aria-expanded="false" onclick="this.parentElement.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.parentElement.classList.toggle('open');}">
       <span class="id">${r.id}</span>
       <span class="title">${escapeHtml(r.rawReq)}</span>
       <span class="badges">
@@ -603,44 +678,94 @@ function renderBaseline(){
 }
 
 /* ==================== 登记 / 导出 ==================== */
-async function registerItem(){
-  const id = 'INC-' + Date.now().toString().slice(-6);
+function collectFormItem(){
   const files = $('r-files').value.split(',').map(x=>x.trim()).filter(Boolean);
-  const item = {
-    id, projectKey:$('r-project').value, rawReq:$('r-raw').value.trim(),
+  return {
+    projectKey:$('r-project').value, rawReq:$('r-raw').value,
     changeType:$('r-type').value, status:$('r-status').value, priority:$('r-priority').value,
     beforeSummary:$('r-before').value.trim(), afterSummary:$('r-after').value.trim(),
     affectedFiles:files, versionTag:$('r-version').value.trim(), owner:$('r-owner').value.trim(),
     note:$('r-note').value.trim(), createdAt:new Date().toISOString().slice(0,10),
-    githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT }
+    githubRef:{ repo:REPO, branch:BRANCH, baseCommit:HEAD_COMMIT || BASE_COMMIT }
   };
-  if(!item.rawReq){ alert('请填写原始需求描述'); return; }
+}
+function validateForm(item){
+  let ok = true;
+  setFieldError('err-project', '');
+  setFieldError('err-raw', '');
+  if(!item.projectKey){ setFieldError('err-project', '请选择归属项目'); ok = false; }
+  if(!String(item.rawReq||'').trim()){ setFieldError('err-raw', '请输入原始需求描述'); ok = false; }
+  return ok;
+}
+function resetForm(){
+  ['r-raw','r-before','r-after','r-files','r-version','r-owner','r-note'].forEach(k=>$(k).value='');
+  $('r-type').value = 'add';
+  $('r-status').value = 'pending';
+  $('r-priority').value = 'P1';
+  setFieldError('err-project', '');
+  setFieldError('err-raw', '');
+}
+function saveDraft(item){
+  const local=readLocal();
+  const draft={...item, id:item.id || ('DRAFT-' + Date.now().toString().slice(-6)), source:'draft'};
+  const idx=local.findIndex(x=>x.id===draft.id);
+  if(idx>=0) local[idx]=draft; else local.push(draft);
+  writeLocal(local);
+  return draft;
+}
+function renderDraftBanner(){
+  const drafts = readLocal();
+  if(!drafts.length){ hideBanner('draft-banner'); return; }
+  showBanner('draft-banner', `<span>有 ${drafts.length} 条本地草稿尚未写入服务端。</span><button class="btn" id="btn-retry-draft" type="button">重新写入草稿</button>`, 'warn');
+  const btn = $('btn-retry-draft');
+  if(btn) btn.addEventListener('click', retryDrafts);
+}
+async function postIncrement(item){
+  const r=await fetch(INCREMENTS_ENDPOINT(),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)});
+  let j={}; try{ j=await r.json(); }catch(e){}
+  if(!r.ok||j.code!==0) throw new Error(j.message||('HTTP '+r.status));
+  return j.data;
+}
+async function retryDrafts(){
+  const drafts = readLocal();
+  if(!drafts.length) return;
+  try{
+    for(const draft of drafts){
+      const data = await postIncrement(draft);
+      removeLocalDraft(draft.id);
+      if(data && data.manual && Array.isArray(data.manual.records)){
+        MANUAL.length=0; data.manual.records.forEach(x=>MANUAL.push({...x, source:'manual'}));
+      }
+    }
+    refreshAll();
+    renderDraftBanner();
+    showToast('本地草稿已写入服务端');
+  }catch(err){
+    showToast('草稿写入失败：'+(err&&err.message?err.message:err));
+  }
+}
+async function registerItem(){
+  const item = collectFormItem();
+  if(!validateForm(item)) return;
 
   const btn=$('btn-add');
   btn.disabled=true; btn.textContent='写入中…';
   try{
-    // 1) GET 全量手动增量文档（覆盖写入必须带全顶层字段，读不到则中止，避免覆盖丢数据）
-    const manualDoc = await fetchJson(dataUrl('manual_increments.json'));
-    const manual = Array.isArray(manualDoc.records)?manualDoc.records:[];
-    const idx = manual.findIndex(x=>x.id===id);
-    const record = {...item, source:'manual'};
-    if(idx>=0) manual[idx]=record; else manual.push(record);
-    // 2) 整文件覆盖写回 data/manual_increments.json：保留原有顶层元数据，仅替换 records
-    await writeJson(DATA_MANUAL, { ...manualDoc, records:manual });
-    // 3) 刷新内存基线并清理同 id 本地草稿
+    const data = await postIncrement(item);
+    const record = data && data.record ? data.record : item;
+    const manual = data && data.manual && Array.isArray(data.manual.records) ? data.manual.records : [];
     MANUAL.length=0; manual.forEach(x=>MANUAL.push({...x, source:'manual'}));
-    removeLocalDraft(id);
-    ['r-raw','r-before','r-after','r-files','r-version','r-owner','r-note'].forEach(k=>$(k).value='');
+    resetForm();
     refreshAll();
-    alert('已登记并写入服务端：'+id);
+    switchView('list', true);
+    const card = document.querySelector('.req[data-id="'+record.id+'"]');
+    if(card){ card.classList.add('open'); card.scrollIntoView({behavior:'smooth', block:'center'}); }
+    showToast('已登记并写入服务端：'+record.id);
   }catch(err){
-    // 写入失败：回退本地草稿，避免丢失录入
-    const local=readLocal(); const li=local.findIndex(x=>x.id===id);
-    const draft={...item, source:'draft'};
-    if(li>=0) local[li]=draft; else local.push(draft);
-    writeLocal(local);
+    const draft = saveDraft(item);
     refreshAll();
-    alert('服务端写入失败，已暂存为本地草稿：'+id+'\n'+(err&&err.message?err.message:err));
+    renderDraftBanner();
+    showToast('服务端写入失败，已暂存为本地草稿：'+draft.id);
   }finally{
     btn.disabled=false; btn.textContent='登记增量';
   }
@@ -696,7 +821,7 @@ function exportMarkdown(){
 
 function clearLocal(){
   if(!confirm('确定清空浏览器本地草稿条目？（已入库的种子基线与手动增量不受影响）')) return;
-  localStorage.removeItem(STORE_KEY); refreshAll();
+  localStorage.removeItem(STORE_KEY); refreshAll(); renderDraftBanner();
 }
 
 /* ==================== 导航 / 刷新 ==================== */
@@ -706,18 +831,37 @@ function refreshAll(){
   renderOverview(records);
   renderList();
   renderBaseline();
+  renderDraftBanner();
 }
 function bindTabs(){
   document.querySelectorAll('.tab-btn').forEach(btn=>{
-    btn.addEventListener('click',()=>{
-      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-      document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-      btn.classList.add('active');
-      $('view-'+btn.dataset.view).classList.add('active');
-    });
+    btn.addEventListener('click',()=>switchView(btn.dataset.view, true));
+  });
+  const syncHashView = ()=>{
+    const name = (location.hash||'#overview').slice(1);
+    if($('view-'+name)) switchView(name);
+  };
+  window.addEventListener('hashchange', syncHashView);
+  window.addEventListener('popstate', syncHashView);
+}
+function bindFilters(){
+  ['search','f-project','f-type','f-status'].forEach(id=>{ $(id).addEventListener('input',renderList); $(id).addEventListener('change',renderList); });
+  $('btn-reset-filter').addEventListener('click', resetFilters);
+}
+function bindProjectCards(){
+  $('proj-grid').addEventListener('click', e=>{
+    if(e.target.closest('a')) return;
+    const card = e.target.closest('.proj');
+    if(card) openProjectList(card.dataset.project);
+  });
+  $('proj-grid').addEventListener('keydown', e=>{
+    if(e.key!=='Enter' && e.key!==' ') return;
+    const card = e.target.closest('.proj');
+    if(!card) return;
+    e.preventDefault();
+    openProjectList(card.dataset.project);
   });
 }
-function bindFilters(){ ['search','f-project','f-type','f-status'].forEach(id=>{ $(id).addEventListener('input',renderList); $(id).addEventListener('change',renderList); }); }
 
 function bindSrcModal(){
   const mask=$('src-modal');
@@ -730,18 +874,26 @@ function bindSrcModal(){
 }
 
 (async function init(){
-  bindTabs(); bindFilters(); bindSrcModal();
+  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards();
   $('btn-add').addEventListener('click',registerItem);
+  $('btn-reset-form').addEventListener('click',resetForm);
   $('btn-export-json').addEventListener('click',exportJson);
   $('btn-export-md').addEventListener('click',exportMarkdown);
   $('btn-clear').addEventListener('click',clearLocal);
+  showBanner('page-banner', '<span>正在加载管理台数据…</span>', '');
   try{
     await loadServerData();
+    hideBanner('page-banner');
   }catch(e){
     console.error(e);
+    showBanner('page-banner', '<span>管理台数据加载失败，请检查服务后重试。</span><button class="btn" id="btn-reload" type="button">重新加载</button>', 'error');
+    const reloadBtn = $('btn-reload');
+    if(reloadBtn) reloadBtn.addEventListener('click', ()=>location.reload());
   }
   initFilters(allRecords());
   refreshAll();
+  const hashView = (location.hash||'').slice(1);
+  if(hashView && $('view-'+hashView)) switchView(hashView);
 })();
 </script>
 </body>
