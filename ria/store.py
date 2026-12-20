@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import stat
 import tempfile
 import threading
 from pathlib import Path
@@ -132,6 +134,20 @@ def project_dir(project_key: str) -> Path:
     return path
 
 
+def _normalized_relpath(relative: str) -> str:
+    return (relative or "").replace("\\", "/").strip().lstrip("./")
+
+
+def is_archived_relpath(relative: str) -> bool:
+    rel = _normalized_relpath(relative)
+    return rel == "releases" or rel.startswith("releases/")
+
+
+def _assert_writable_project_relpath(relative: str) -> None:
+    if is_archived_relpath(relative):
+        raise StoreError("归档版本研发代码不允许变更", 409)
+
+
 def _safe_project_relpath(project_key: str, relative: str) -> Path:
     rel = (relative or "").replace("\\", "/").strip()
     if not rel or rel.startswith("/") or ".." in rel or ".git" in rel:
@@ -156,6 +172,7 @@ def read_project_json(project_key: str, relative: str) -> Any:
 def write_project_json(project_key: str, relative: str, payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise StoreError("请求参数不正确")
+    _assert_writable_project_relpath(relative)
     file_path = _safe_project_relpath(project_key, relative)
     with _WRITE_LOCK:
         created = _atomic_write_json(file_path, payload)
@@ -163,6 +180,7 @@ def write_project_json(project_key: str, relative: str, payload: dict[str, Any])
 
 
 def write_project_text(project_key: str, relative: str, text: str) -> Path:
+    _assert_writable_project_relpath(relative)
     file_path = _safe_project_relpath(project_key, relative)
     file_path.parent.mkdir(parents=True, exist_ok=True)
     with _WRITE_LOCK:
@@ -206,3 +224,60 @@ def app_file(project_key: str) -> Path:
         (DEVELOP_REL, LEGACY_DEVELOP_REL),
         "研发应用尚未生成",
     )
+
+
+def release_index_file(project_key: str, version: str) -> Path:
+    return _existing_project_file(
+        project_key,
+        (f"releases/{version}/index.html",),
+        "归档版本不存在",
+    )
+
+
+def list_release_versions_on_disk(project_key: str) -> list[str]:
+    releases_dir = project_dir(project_key) / "releases"
+    if not releases_dir.is_dir():
+        return []
+    versions: list[str] = []
+    for item in releases_dir.iterdir():
+        name = item.name
+        if item.is_dir() and name.startswith("V") and name[1:].isdigit() and (item / "index.html").is_file():
+            versions.append(name)
+    versions.sort(key=lambda value: int(value[1:]))
+    return versions
+
+
+def _make_tree_readonly(path: Path) -> None:
+    file_mode = stat.S_IREAD | stat.S_IRGRP | stat.S_IROTH
+    dir_mode = file_mode | stat.S_IEXEC | stat.S_IXGRP | stat.S_IXOTH
+    for root, dirs, files in os.walk(path):
+        for name in files:
+            try:
+                Path(root, name).chmod(file_mode)
+            except OSError:
+                pass
+        for name in dirs:
+            try:
+                Path(root, name).chmod(dir_mode)
+            except OSError:
+                pass
+    try:
+        path.chmod(dir_mode)
+    except OSError:
+        pass
+
+
+def copy_develop_to_release(project_key: str, version: str) -> str:
+    base = project_dir(project_key)
+    src = (base / "develop").resolve()
+    dst = (base / "releases" / version).resolve()
+    if base not in src.parents or base not in dst.parents:
+        raise StoreError("请求参数不正确")
+    if not src.is_dir() or not (src / "index.html").is_file():
+        raise StoreError("研发文件尚未生成", 404)
+    if dst.exists():
+        raise StoreError("该版本归档已存在", 409)
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src, dst)
+    _make_tree_readonly(dst)
+    return f"projects/{project_key}/releases/{version}/index.html"

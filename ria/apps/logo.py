@@ -113,9 +113,14 @@ def generate_logos(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def load_history() -> dict[str, Any]:
+def load_history(release: str = "") -> dict[str, Any]:
+    relative = HISTORY_FILE
+    if release:
+        from ria.develop import archive_data_relpath
+
+        relative = archive_data_relpath("logo-generator", release, HISTORY_FILE)
     try:
-        data = read_project_json("logo-generator", HISTORY_FILE)
+        data = read_project_json("logo-generator", relative)
     except StoreError as exc:
         if getattr(exc, "status_code", 422) == 404:
             return {"records": []}

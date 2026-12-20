@@ -55,10 +55,11 @@ requirement-increment-analysis/
 │   └── tech_catalog.json            # 技术选型目录
 └── projects/
     ├── <project-key>/prototype/index.html # 各项目独立原型页
-    └── <project-key>/develop/             # 启动研发后生成的研发代码
-        ├── index.html                     # 研发应用入口
-        ├── server/                        # BS 架构服务端代码
-        └── data/                          # 研发业务数据
+    ├── <project-key>/develop/             # 启动研发后生成的研发代码
+    │   ├── index.html                     # 研发应用入口
+    │   ├── server/                        # BS 架构服务端代码
+    │   └── data/                          # 研发业务数据
+    └── <project-key>/releases/V1/         # 版本结项归档，从 V1 累加，只读
 ```
 
 ### 3.1 项目对象（`data/projects.json`，页面启动后加载）
@@ -70,9 +71,11 @@ requirement-increment-analysis/
 | `category` | 分类标签（如「品牌设计」） |
 | `owner` | 负责人 / 团队 |
 | `status` | `prototype` 原型阶段 · `developing` 启动研发 · `delivered` 已交付；历史值 `active` 视为原型阶段 |
-| `techSelection` | 技术选型：`architecture`（`static` / `bs`）/ `frontend`（仅 `native-js`）/ `serverStack`（BS 时为 `python` / `nodejs` / `go`）/ `note` / `selectedAt`；缺省或未写入时按静态站点处理 |
+| `techSelection` | 技术选型：`architecture`（`static` / `bs`）/ `frontend`（仅 `native-js`）/ `serverStack`（BS 时为 `python` / `nodejs` / `go`）/ `note` / `selectedAt`；缺省或未写入时按静态站点处理。启动研发后锁定，不能再改 |
 | `app` | 启动研发后生成的应用路径，形如 `projects/<key>/develop/index.html` |
 | `startedAt` | 启动研发日期 `YYYY-MM-DD` |
+| `devStrategy` | 研发策略：`dailyRounds`（0-100）、`mode`（`0` 为 `manual`，`1-100` 为 `auto`）、`updatedAt`。已启动但缺省时按人工模式 0 轮处理 |
+| `releases` | 版本结项归档列表，每项含 `version`（`V1` 起累加）、`path`、`archivedAt` |
 | `desc` | 一句话简介 |
 | `prototype` | 原型相对路径，形如 `projects/<key>/prototype/index.html` |
 | `baselineCommit` | 该项目当前分析所依据的基线提交号 |
@@ -140,7 +143,7 @@ requirement-increment-analysis/
 4. 同步后确认当前分支 `HEAD` 等于远端当前分支最新提交。未完成同步前，不要开始本次写入。只读查阅可不执行本步。
 
 ### 步骤 0.5 · 开工前拉取已发布增量（必做，避免基于旧本地清单工作）
-1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。同时读取 `data/projects.json`，避免覆盖线上已保存的技术选型与启动研发状态。若线上项目已启动研发，还要把 `projects/<key>/develop/` 下的页面、服务端和数据文件一并拉回本地后再打包。
+1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。同时读取 `data/projects.json`，避免覆盖线上已保存的技术选型、启动研发状态、研发策略与版本归档记录。若线上项目已启动研发，还要把 `projects/<key>/develop/` 以及已结项的 `projects/<key>/releases/` 下的页面、服务端和数据文件一并拉回本地后再打包。
 2. 将返回的 `content` 原样写回本地 `data/manual_increments.json`（规范缩进）；服务端可能存在表单已登记、但尚未随整包进入 GitHub 的条目，不能只看本地文件判定缺失。
 3. 按 `id` 比对本地手动增量与镜像：服务端新增条目补入；已存在条目先记录其 `status`（完成状态）等可变字段，供后续对齐。`rawReq` 原始需求不被覆盖改写。
 
@@ -190,7 +193,7 @@ requirement-increment-analysis/
 2. **对齐对应需求的完成状态**：以 `id` 为主键逐条匹配本地 `MANUAL` / 镜像，把服务端记录的 `status`（`pending` / `in-progress` / `review` / `completed`）同步到本地对应需求；一并同步 `afterSummary`、`versionTag`、`owner`、`note` 等服务端已改字段。`rawReq` 保持原文不改写。
 3. 核对：手动增量只落在 `data/manual_increments.json`；`data/requirements.json` 仍仅对齐 `SEED` 种子基线，不混入手动增量 / 草稿。
 4. 完成上述对齐后再进入打包发布；未对齐前不要打包，防止本地旧状态覆盖服务端最新状态。
-5. 再次读取已发布 `data/projects.json`。若线上已有启动研发项目，同步对应 `projects/<key>/develop/` 文件，避免整包发布冲掉线上刚生成的研发代码。
+5. 再次读取已发布 `data/projects.json`。若线上已有启动研发项目，同步对应 `projects/<key>/develop/` 文件；若已有版本结项，同步 `projects/<key>/releases/`，避免整包发布冲掉线上刚生成的研发代码和归档版本。
 
 ### 步骤 8 · 打包并通过 MCP 发布
 - 打包 Python 工程（见第 8 节），zip 内为工程根目录内容，且根目录含 `app.json`。
@@ -288,8 +291,9 @@ requirement-increment-analysis/
 - **页面仍单文件**：管理台与各原型页保持一个 `.html`；CSS 写 `<style>`、JS 写 `<script>` 内联块，不拆 `.js` / `.css`，不引入前端构建工具。
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
-- **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`。前端不持有 token。
-- **启动研发**：技术选型默认静态站点，页面以标签展示，可通过「修改技术选型」改成 BS。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。
+- **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`（请求体必须带 `dailyRounds`），修改研发策略走 `POST /api/projects/<key>/dev-strategy`，版本结项走 `POST /api/projects/<key>/close-version`。前端不持有 token。
+- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「修改技术选型」改成 BS；启动研发后锁定选型，不再显示修改按钮。启动时弹窗确认每天研发修改几轮：0 轮为人工模式，1-100 轮为自动模式。启动后不能关闭研发，不再展示启动按钮，改为显示「修改研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。
+- **版本结项**：把当前 `develop/` 复制到 `projects/<key>/releases/Vn/`，版本号从 `V1` 累加。归档目录只读，写入接口必须拒绝；原 `develop/` 仍可继续迭代。已启动但尚未写入策略的项目，按人工模式 0 轮展示，不得因此重写或覆盖现有研发文件。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。启动研发后的自动发版同样只走 MCP，不 `git push`。
 

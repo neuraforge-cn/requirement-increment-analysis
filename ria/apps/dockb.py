@@ -77,8 +77,20 @@ def _empty_workspace() -> dict[str, Any]:
     return {"docs": list(SEED_DOCS), "kb": list(SEED_KB), "history": [], "lastScanAt": ""}
 
 
-def load_workspace(persist: bool) -> dict[str, Any]:
+def load_workspace(persist: bool, release: str = "") -> dict[str, Any]:
     global _MEMORY
+    if release:
+        from ria.develop import archive_data_relpath
+
+        data = read_project_json("doc-kb-manager", archive_data_relpath("doc-kb-manager", release, DATA_FILE))
+        if not isinstance(data, dict):
+            raise StoreError("数据文件无法解析")
+        data.setdefault("docs", [])
+        data.setdefault("kb", [])
+        data.setdefault("history", [])
+        data.setdefault("lastScanAt", "")
+        scan_all(data, record=False)
+        return data
     if not persist:
         if _MEMORY is None:
             _MEMORY = _empty_workspace()

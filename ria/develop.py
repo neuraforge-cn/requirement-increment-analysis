@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import date
 from typing import Any
 
@@ -9,8 +10,12 @@ from ria.store import (
     DEVELOP_REL,
     StoreError,
     app_file,
+    copy_develop_to_release,
+    list_release_versions_on_disk,
     prototype_file,
     read_json,
+    read_project_text,
+    release_index_file,
     write_internal_json,
     write_lock,
     write_project_json,
@@ -32,6 +37,12 @@ STATUS_LABELS = {
     "active": "原型阶段",
 }
 TEMPLATE_DIR_NAME = "templates"
+DEFAULT_DEV_STRATEGY = {
+    "dailyRounds": 0,
+    "mode": "manual",
+    "updatedAt": "",
+}
+RELEASE_VERSION_PREFIX = "V"
 
 
 def normalize_status(status: str) -> str:
@@ -79,6 +90,8 @@ def _projects_doc() -> dict[str, Any]:
         project = dict(item)
         project["status"] = normalize_status(str(project.get("status") or ""))
         project["techSelection"] = normalize_tech_selection(project.get("techSelection"))
+        project["devStrategy"] = normalize_dev_strategy(project.get("devStrategy"), project["status"])
+        project["releases"] = normalize_releases(project.get("releases"), str(project.get("key") or ""))
         project.setdefault("app", "")
         project.setdefault("startedAt", "")
         projects.append(project)
@@ -137,8 +150,8 @@ def save_tech_selection(project_key: str, payload: dict[str, Any]) -> dict[str, 
         found = False
         for item in doc["projects"]:
             if item.get("key") == project_key:
-                if normalize_status(str(item.get("status") or "")) == "delivered":
-                    raise StoreError("已交付项目不能再改技术选型")
+                if normalize_status(str(item.get("status") or "")) != "prototype":
+                    raise StoreError("启动研发后不能再改技术选型")
                 item["techSelection"] = selection
                 item["updatedAt"] = date.today().isoformat()
                 found = True
@@ -205,7 +218,97 @@ def scaffold_app(project: dict[str, Any]) -> str:
     return f"projects/{key}/{DEVELOP_REL}"
 
 
-def start_development(project_key: str) -> dict[str, Any]:
+def normalize_dev_strategy(strategy: Any, status: str = "prototype") -> dict[str, Any]:
+    current = dict(DEFAULT_DEV_STRATEGY)
+    if isinstance(strategy, dict):
+        try:
+            rounds = int(strategy.get("dailyRounds"))
+        except (TypeError, ValueError):
+            rounds = 0
+        if 0 <= rounds <= 100:
+            current["dailyRounds"] = rounds
+        current["mode"] = "manual" if current["dailyRounds"] == 0 else "auto"
+        current["updatedAt"] = str(strategy.get("updatedAt") or "")
+    if normalize_status(status) == "prototype" and not isinstance(strategy, dict):
+        return dict(DEFAULT_DEV_STRATEGY)
+    return current
+
+
+def parse_daily_rounds(payload: dict[str, Any]) -> int:
+    if not isinstance(payload, dict) or "dailyRounds" not in payload:
+        raise StoreError("请确认每天研发修改轮次")
+    try:
+        rounds = int(payload.get("dailyRounds"))
+    except (TypeError, ValueError) as exc:
+        raise StoreError("每天研发修改轮次须为 0 到 100") from exc
+    if rounds < 0 or rounds > 100:
+        raise StoreError("每天研发修改轮次须为 0 到 100")
+    return rounds
+
+
+def build_dev_strategy(daily_rounds: int) -> dict[str, Any]:
+    return {
+        "dailyRounds": daily_rounds,
+        "mode": "manual" if daily_rounds == 0 else "auto",
+        "updatedAt": date.today().isoformat(),
+    }
+
+
+def normalize_release_version(version: str) -> str:
+    value = (version or "").strip().upper()
+    if not value.startswith(RELEASE_VERSION_PREFIX) or not value[1:].isdigit() or int(value[1:]) < 1:
+        raise StoreError("归档版本不存在", 404)
+    return f"{RELEASE_VERSION_PREFIX}{int(value[1:])}"
+
+
+def normalize_releases(releases: Any, project_key: str) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    if isinstance(releases, list):
+        for item in releases:
+            if not isinstance(item, dict):
+                continue
+            try:
+                version = normalize_release_version(str(item.get("version") or ""))
+            except StoreError:
+                continue
+            if version in seen:
+                continue
+            seen.add(version)
+            items.append(
+                {
+                    "version": version,
+                    "path": str(item.get("path") or f"projects/{project_key}/releases/{version}/index.html"),
+                    "archivedAt": str(item.get("archivedAt") or ""),
+                }
+            )
+    if project_key:
+        for version in list_release_versions_on_disk(project_key):
+            if version in seen:
+                continue
+            seen.add(version)
+            items.append(
+                {
+                    "version": version,
+                    "path": f"projects/{project_key}/releases/{version}/index.html",
+                    "archivedAt": "",
+                }
+            )
+    items.sort(key=lambda item: int(str(item["version"])[1:]))
+    return items
+
+
+def next_release_version(project: dict[str, Any]) -> str:
+    numbers = [int(str(item.get("version") or "V0")[1:]) for item in project.get("releases") or [] if str(item.get("version") or "").startswith("V")]
+    key = str(project.get("key") or "")
+    if key:
+        numbers.extend(int(version[1:]) for version in list_release_versions_on_disk(key))
+    next_number = max(numbers) + 1 if numbers else 1
+    return f"{RELEASE_VERSION_PREFIX}{next_number}"
+
+
+def start_development(project_key: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    daily_rounds = parse_daily_rounds(payload or {})
     with write_lock():
         doc = _projects_doc()
         target = None
@@ -216,16 +319,70 @@ def start_development(project_key: str) -> dict[str, Any]:
         if target is None:
             raise StoreError("归属项目不存在", 404)
         status = normalize_status(str(target.get("status") or ""))
-        if status == "delivered":
-            raise StoreError("已交付项目不能重新启动研发")
+        if status in {"developing", "delivered"}:
+            raise StoreError("项目已启动研发，不能关闭或重新启动")
         selection = normalize_tech_selection(target.get("techSelection"))
         target["techSelection"] = validate_tech_selection(selection)
         target["status"] = "developing"
         target["startedAt"] = target.get("startedAt") or date.today().isoformat()
         target["updatedAt"] = date.today().isoformat()
+        target["devStrategy"] = build_dev_strategy(daily_rounds)
+        target["releases"] = normalize_releases(target.get("releases"), project_key)
         target["app"] = scaffold_app(target)
         saved = _save_projects(doc)
         return {"project": get_project(project_key), "projects": saved}
+
+
+def save_dev_strategy(project_key: str, payload: dict[str, Any]) -> dict[str, Any]:
+    daily_rounds = parse_daily_rounds(payload)
+    with write_lock():
+        doc = _projects_doc()
+        found = False
+        for item in doc["projects"]:
+            if item.get("key") == project_key:
+                status = normalize_status(str(item.get("status") or ""))
+                if status not in {"developing", "delivered"}:
+                    raise StoreError("请先启动研发", 409)
+                item["devStrategy"] = build_dev_strategy(daily_rounds)
+                item["updatedAt"] = date.today().isoformat()
+                found = True
+                break
+        if not found:
+            raise StoreError("归属项目不存在", 404)
+        saved = _save_projects(doc)
+        return {"project": get_project(project_key), "projects": saved}
+
+
+def close_version(project_key: str) -> dict[str, Any]:
+    with write_lock():
+        doc = _projects_doc()
+        target = None
+        for item in doc["projects"]:
+            if item.get("key") == project_key:
+                target = item
+                break
+        if target is None:
+            raise StoreError("归属项目不存在", 404)
+        status = normalize_status(str(target.get("status") or ""))
+        if status not in {"developing", "delivered"}:
+            raise StoreError("请先启动研发", 409)
+        target["releases"] = normalize_releases(target.get("releases"), project_key)
+        version = next_release_version(target)
+        path = copy_develop_to_release(project_key, version)
+        target["releases"].append(
+            {
+                "version": version,
+                "path": path,
+                "archivedAt": date.today().isoformat(),
+            }
+        )
+        target["updatedAt"] = date.today().isoformat()
+        saved = _save_projects(doc)
+        return {
+            "project": get_project(project_key),
+            "projects": saved,
+            "release": {"version": version, "path": path},
+        }
 
 
 def require_developing(project_key: str) -> dict[str, Any]:
@@ -240,3 +397,56 @@ def require_developing(project_key: str) -> dict[str, Any]:
 def read_app_html(project_key: str) -> str:
     require_developing(project_key)
     return app_file(project_key).read_text(encoding="utf-8")
+
+
+def inject_archive_guard(html: str, version: str) -> str:
+    guard = f"""<script>
+(function(){{
+  var RELEASE = {json.dumps(version)};
+  function banner(){{
+    if(document.getElementById('ria-archive-banner')) return;
+    var bar = document.createElement('div');
+    bar.id = 'ria-archive-banner';
+    bar.textContent = '归档版本 ' + RELEASE + '，研发代码只读，不允许变更';
+    bar.style.cssText = 'position:sticky;top:0;z-index:9999;padding:10px 16px;background:#7c2d12;color:#fff;font:14px/1.5 sans-serif';
+    if(document.body) document.body.insertBefore(bar, document.body.firstChild);
+  }}
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', banner);
+  else banner();
+  var rawFetch = window.fetch;
+  window.fetch = function(input, init){{
+    var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+    if(method !== 'GET' && method !== 'HEAD'){{
+      return Promise.resolve(new Response(JSON.stringify({{code:409,message:'归档版本研发代码不允许变更'}}),{{status:409,headers:{{'Content-Type':'application/json'}}}}));
+    }}
+    var url = typeof input === 'string' ? input : ((input && input.url) || '');
+    if(url && url.indexOf('/api/') >= 0){{
+      var next = new URL(url, location.href);
+      next.searchParams.set('release', RELEASE);
+      input = next.href;
+    }}
+    return rawFetch.call(this, input, init);
+  }};
+}})();
+</script>
+"""
+    marker = "</body>"
+    if marker in html:
+        return html.replace(marker, guard + marker, 1)
+    return html + guard
+
+
+def read_release_html(project_key: str, version: str) -> str:
+    require_developing(project_key)
+    normalized = normalize_release_version(version)
+    release_index_file(project_key, normalized)
+    html = read_project_text(project_key, f"releases/{normalized}/index.html")
+    return inject_archive_guard(html, normalized)
+
+
+def archive_data_relpath(project_key: str, version: str, live_relative: str) -> str:
+    normalized = normalize_release_version(version)
+    relative = (live_relative or "").replace("\\", "/").strip()
+    if relative.startswith("develop/"):
+        relative = relative[len("develop/") :]
+    return f"releases/{normalized}/{relative}"

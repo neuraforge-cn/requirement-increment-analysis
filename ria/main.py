@@ -11,8 +11,11 @@ from fastapi.staticfiles import StaticFiles
 
 from ria.apps import dockb, logo
 from ria.develop import (
+    close_version,
     read_app_html,
+    read_release_html,
     require_developing,
+    save_dev_strategy,
     save_tech_selection,
     start_development,
     tech_catalog,
@@ -99,24 +102,66 @@ def _publish_in_background(note: str, project_key: str = "") -> None:
         return
 
 
+def _attach_publish(result: dict[str, Any], note: str, project_key: str) -> dict[str, Any]:
+    if publish_ready():
+        threading.Thread(
+            target=_publish_in_background,
+            args=(note, project_key),
+            daemon=True,
+        ).start()
+        result["publish"] = {"ok": False, "pending": True, "message": "正在发版"}
+    else:
+        result["publish"] = {"ok": False, "message": "未配置发版凭证"}
+    return result
+
+
+def _release_query(request: Request) -> str:
+    return str(request.query_params.get("release") or "").strip()
+
+
+def _refuse_archived_write(request: Request) -> None:
+    if _release_query(request):
+        raise StoreError("归档版本研发代码不允许变更", 409)
+
+
 @app.post("/api/projects/{project_key}/start-dev")
-def api_start_dev(project_key: str) -> JSONResponse:
+async def api_start_dev(project_key: str, request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
     try:
-        result = start_development(project_key)
-        if publish_ready():
-            threading.Thread(
-                target=_publish_in_background,
-                args=(f"{project_key} 启动研发后发版", project_key),
-                daemon=True,
-            ).start()
-            result["publish"] = {"ok": False, "pending": True, "message": "正在发版"}
-        else:
-            result["publish"] = {"ok": False, "message": "未配置发版凭证"}
-        return _ok(result)
+        result = start_development(project_key, body)
+        return _ok(_attach_publish(result, f"{project_key} 启动研发后发版", project_key))
     except StoreError as exc:
         return _from_store(exc)
     except Exception:
         return _error("启动研发失败", 500)
+
+
+@app.post("/api/projects/{project_key}/dev-strategy")
+async def api_dev_strategy(project_key: str, request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        result = save_dev_strategy(project_key, body)
+        return _ok(_attach_publish(result, f"{project_key} 修改研发策略后发版", project_key))
+    except StoreError as exc:
+        return _from_store(exc)
+    except Exception:
+        return _error("研发策略保存失败", 500)
+
+
+@app.post("/api/projects/{project_key}/close-version")
+def api_close_version(project_key: str) -> JSONResponse:
+    try:
+        result = close_version(project_key)
+        version = str((result.get("release") or {}).get("version") or "")
+        return _ok(_attach_publish(result, f"{project_key} 版本结项 {version} 后发版", project_key))
+    except StoreError as exc:
+        return _from_store(exc)
+    except Exception:
+        return _error("版本结项失败", 500)
 
 
 @app.post("/api/publish")
@@ -220,6 +265,16 @@ def developed_app(project_key: str):
         return _from_store(exc)
 
 
+@app.get("/projects/{project_key}/releases/{version}")
+@app.get("/projects/{project_key}/releases/{version}/")
+@app.get("/projects/{project_key}/releases/{version}/index.html")
+def archived_app(project_key: str, version: str):
+    try:
+        return HTMLResponse(read_release_html(project_key, version))
+    except StoreError as exc:
+        return _from_store(exc)
+
+
 def _persist_enabled(project_key: str) -> bool:
     project = require_developing(project_key)
     selection = project.get("techSelection") if isinstance(project.get("techSelection"), dict) else {}
@@ -232,6 +287,7 @@ async def api_logo_generate(request: Request) -> JSONResponse:
     if isinstance(body, JSONResponse):
         return body
     try:
+        _refuse_archived_write(request)
         persist = _persist_enabled("logo-generator")
         result = logo.generate_logos(body)
         history = logo.save_history(result, persist)
@@ -242,26 +298,33 @@ async def api_logo_generate(request: Request) -> JSONResponse:
 
 
 @app.get("/projects/logo-generator/api/logo/history")
-def api_logo_history() -> JSONResponse:
+def api_logo_history(request: Request) -> JSONResponse:
     try:
         persist = _persist_enabled("logo-generator")
+        release = _release_query(request)
+        if release:
+            return _ok(logo.load_history(release))
         return _ok(logo.load_history() if persist else {"records": []})
     except StoreError as exc:
         return _from_store(exc)
 
 
 @app.get("/projects/doc-kb-manager/api/dockb/workspace")
-def api_dockb_workspace() -> JSONResponse:
+def api_dockb_workspace(request: Request) -> JSONResponse:
     try:
         persist = _persist_enabled("doc-kb-manager")
+        release = _release_query(request)
+        if release:
+            return _ok(dockb.load_workspace(False, release))
         return _ok(dockb.load_workspace(persist))
     except StoreError as exc:
         return _from_store(exc)
 
 
 @app.post("/projects/doc-kb-manager/api/dockb/scan")
-def api_dockb_scan() -> JSONResponse:
+def api_dockb_scan(request: Request) -> JSONResponse:
     try:
+        _refuse_archived_write(request)
         persist = _persist_enabled("doc-kb-manager")
         workspace = dockb.load_workspace(persist)
         dockb.scan_all(workspace, record=True)
@@ -276,6 +339,7 @@ async def api_dockb_adopt(request: Request) -> JSONResponse:
     if isinstance(body, JSONResponse):
         return body
     try:
+        _refuse_archived_write(request)
         persist = _persist_enabled("doc-kb-manager")
         workspace = dockb.load_workspace(persist)
         doc_id = str(body.get("docId") or "")
@@ -300,6 +364,7 @@ async def api_dockb_add_doc(request: Request) -> JSONResponse:
     if isinstance(body, JSONResponse):
         return body
     try:
+        _refuse_archived_write(request)
         persist = _persist_enabled("doc-kb-manager")
         title = str(body.get("title") or "").strip()
         doc_type = str(body.get("type") or "").strip()
@@ -334,6 +399,7 @@ async def api_dockb_add_kb(request: Request) -> JSONResponse:
     if isinstance(body, JSONResponse):
         return body
     try:
+        _refuse_archived_write(request)
         persist = _persist_enabled("doc-kb-manager")
         title = str(body.get("title") or "").strip()
         if not title:
