@@ -1,7 +1,7 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "main",
-  "generatedAt": "2026-12-20T00:00:00+08:00",
+  "generatedAt": "2026-12-20T11:20:00+08:00",
   "requirements": [
     {
       "id": "INC-001",
@@ -24,6 +24,18 @@
       "priority": "P1",
       "source": "seed",
       "versionTag": "v0.1",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20"
+    },
+    {
+      "id": "INC-003",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "请检查研发文档与知识库优化平台的原型设计并优化二轮",
+      "changeType": "refine",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.2",
       "owner": "研发效能组",
       "createdAt": "2026-12-20"
     }

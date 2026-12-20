@@ -54,6 +54,33 @@
         "branch": "main",
         "baseCommit": "331469ada57c87baf07f233745e2c016e883b977"
       }
+    },
+    {
+      "id": "INC-003",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "请检查研发文档与知识库优化平台的原型设计并优化二轮",
+      "changeType": "refine",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.2",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20",
+      "beforeSummary": "v0.1 原型为左右栏布局：左侧知识条目只可新增，右侧文档卡片可按状态/类型筛选。文档详情弹窗仅展示关联知识与建议勾选；「按知识库扫描优化」只重绘列表并提示，不比对正文。缺少文档正文、检索、知识编辑删除、建议落地更新与更新记录。新鲜文档仍挂待处理建议，状态与建议不一致。",
+      "afterSummary": "目标：让二轮原型真正演示「知识规则比对文档 → 产出建议 → 采纳后改文档并留痕」。信息架构改为优化工作台、文档库、知识库、更新记录四个页签，顶部统计文档总数、待优化、关联覆盖率、待处理建议与知识条目。扫描按必备章节、必备术语、禁用术语、时效与关联缺失生成建议；详情同时展示正文、比对依据与建议，采纳后回写正文/章节/关联并刷新状态。文档库支持名称检索、筛选、重置与新增；知识库支持检索、新增、编辑与删除确认。边界：仍为前端静态规则演示，不接向量检索与大模型改写。",
+      "impact": "改造 projects/doc-kb-manager/index.html 的信息架构与扫描闭环；管理台同步项目说明与 INC-003 增量记录。",
+      "affectedFiles": [
+        "projects/doc-kb-manager/index.html",
+        "index.html",
+        "data/projects.json",
+        "data/records.json",
+        "data/requirements.json"
+      ],
+      "note": "原型检查与二轮优化",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "main",
+        "baseCommit": "a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c"
+      }
     }
   ]
 }
