@@ -106,7 +106,7 @@ python start.py
 
 1. **页面内登记**：表单必须明确选择归属项目后才能提交。前端 POST `/api/increments`。服务端校验归属项目、原文、类型、状态与优先级，分配顺序编号 `INC-xxx`，再原子写入 `data/manual_increments.json`；**不回写 `data/requirements.json`**。未选择项目时拒绝登记。管理平台自身需求不走登记。同域 `mcp/json` 仍可用于整文件覆盖写入。
 2. **降级兜底**：接口不可用或写入报错时，条目暂存浏览器 localStorage 草稿，可导出 JSON / Markdown 存档，也可清空草稿。
-3. **重新打包发布**：经 MCP `deploy_web_project` 覆盖发布；服务端已写入的条目和启动研发后生成的 `projects/<key>/develop/` 文件，在下次整包发布前应先拉取核对，避免被仓库旧内容覆盖。启动研发成功后，服务端会自动再发版一次。线上发版凭证放在应用目录外的 `/www/wwwroot/app-config/requirement-increment-analysis.env`，重新发布不会覆盖该文件。
+3. **重新打包发布**：经 MCP `deploy_web_project` 覆盖发布；服务端已写入的条目和启动研发后生成的 `projects/<key>/develop/` 文件，在下次整包发布前应先拉取核对，避免被仓库旧内容覆盖。启动研发成功后，服务端会自动再发版一次。线上发版凭证放在应用目录外的运行配置文件中，重新发布不会覆盖该文件。
 
 ## 代码归属与 MCP 发布
 

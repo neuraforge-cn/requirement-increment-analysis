@@ -17,6 +17,8 @@ from ria.store import ROOT, StoreError, read_json
 EXTERNAL_ENV_FILES = (
     Path("/www/wwwroot/app-config/requirement-increment-analysis.env"),
     Path("/www/wwwroot/app-config/requirement-increment-analysis/.env"),
+    Path("/www/wwwroot/app-data/requirement-increment-analysis/mcp.env"),
+    Path("/www/wwwroot/apps/requirement-increment-analysis.runtime.env"),
 )
 BOOTSTRAP_FILE = ROOT / "data" / "mcp_runtime.json"
 RUNTIME_ENV_KEYS = ("MCP_TOKEN", "MCP_AUTHORIZATION", "MCP_URL")
@@ -95,21 +97,23 @@ def _persist_external_env(values: dict[str, str]) -> bool:
     token = _normalize_token(values.get("MCP_TOKEN") or values.get("MCP_AUTHORIZATION") or "")
     if not token:
         return False
-    target = EXTERNAL_ENV_FILES[0]
     lines = [f"MCP_TOKEN={token}"]
     mcp_url = (values.get("MCP_URL") or os.environ.get("MCP_URL") or DEFAULT_MCP_URL).strip()
     if mcp_url:
         lines.append(f"MCP_URL={mcp_url}")
-    try:
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    payload = "\n".join(lines) + "\n"
+    for target in EXTERNAL_ENV_FILES:
         try:
-            target.chmod(0o600)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(payload, encoding="utf-8")
+            try:
+                target.chmod(0o600)
+            except OSError:
+                pass
+            return True
         except OSError:
-            pass
-        return True
-    except OSError:
-        return False
+            continue
+    return False
 
 
 def load_runtime_env() -> None:
@@ -117,7 +121,8 @@ def load_runtime_env() -> None:
     for path in EXTERNAL_ENV_FILES:
         if path.is_file():
             _apply_runtime_values(_read_runtime_file(path))
-            break
+            if (os.environ.get("MCP_TOKEN") or os.environ.get("MCP_AUTHORIZATION") or "").strip():
+                break
     if BOOTSTRAP_FILE.is_file():
         values = _read_runtime_file(BOOTSTRAP_FILE)
         _apply_runtime_values(values)
