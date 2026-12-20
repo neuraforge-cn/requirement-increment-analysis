@@ -96,6 +96,8 @@ def api_start_dev(project_key: str) -> JSONResponse:
         return _ok(result)
     except StoreError as exc:
         return _from_store(exc)
+    except Exception:
+        return _error("启动研发失败", 500)
 
 
 @app.post("/api/publish")
@@ -104,6 +106,8 @@ def api_publish() -> JSONResponse:
         return _ok(publish_workspace("手动触发发版"))
     except StoreError as exc:
         return _from_store(exc)
+    except Exception:
+        return _error("发版失败", 502)
 
 
 @app.get("/data/{name}")

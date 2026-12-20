@@ -41,6 +41,7 @@ SKIP_PARTS = {".git", ".venv", "__pycache__", "assets"}
 SKIP_SUFFIX = {".zip", ".png", ".pyc", ".env"}
 SKIP_NAMES = {"mcp_runtime.json"}
 DEFAULT_MCP_URL = "http://8.145.62.249:9410/mcp"
+LOCAL_MCP_URL = "http://127.0.0.1:9410/mcp"
 DEFAULT_PROJECT = "requirement-increment-analysis"
 DEFAULT_GIT_URL = "https://github.com/neuraforge-cn/requirement-increment-analysis.git"
 
@@ -196,6 +197,7 @@ def _publish_meta() -> dict[str, str]:
         "branch": str(meta.get("branch") or cache.get("branch") or "app"),
         "git_url": str(meta.get("git_url") or DEFAULT_GIT_URL),
         "mcp_url": (os.environ.get("MCP_URL") or DEFAULT_MCP_URL).strip(),
+        "mcp_url_fallback": LOCAL_MCP_URL,
     }
 
 
@@ -205,11 +207,17 @@ load_runtime_env()
 def _parse_rpc(body: str) -> dict[str, Any]:
     text = (body or "").strip()
     if text.startswith("{"):
-        payload = json.loads(text)
+        try:
+            payload = json.loads(text)
+        except json.JSONDecodeError as exc:
+            raise StoreError("发版响应无法解析", 502) from exc
         return payload if isinstance(payload, dict) else {}
     for line in text.splitlines():
         if line.startswith("data:"):
-            payload = json.loads(line[5:].strip())
+            try:
+                payload = json.loads(line[5:].strip())
+            except json.JSONDecodeError as exc:
+                raise StoreError("发版响应无法解析", 502) from exc
             return payload if isinstance(payload, dict) else {}
     raise StoreError("发版响应无法解析", 502)
 
@@ -246,15 +254,18 @@ def _rpc(url: str, token: str, method: str, params: dict[str, Any] | None = None
     return next_session, _parse_rpc(body)
 
 
-def publish_workspace(note: str) -> dict[str, Any]:
-    """Publish the current workspace through MCP deploy_web_project."""
-    token = mcp_token()
-    if not token:
-        raise StoreError("未配置发版凭证", 503)
-    meta = _publish_meta()
-    archive = pack_workspace()
+def _mcp_urls(meta: dict[str, str]) -> list[str]:
+    urls = []
+    for item in (meta.get("mcp_url"), meta.get("mcp_url_fallback"), LOCAL_MCP_URL, DEFAULT_MCP_URL):
+        value = (item or "").strip()
+        if value and value not in urls:
+            urls.append(value)
+    return urls
+
+
+def _publish_with_url(note: str, token: str, meta: dict[str, str], archive: bytes, mcp_url: str) -> dict[str, Any]:
     session, _ = _rpc(
-        meta["mcp_url"],
+        mcp_url,
         token,
         "initialize",
         {
@@ -264,9 +275,9 @@ def publish_workspace(note: str) -> dict[str, Any]:
         },
         timeout=30,
     )
-    _rpc(meta["mcp_url"], token, "notifications/initialized", notify=True, session=session, timeout=30)
+    _rpc(mcp_url, token, "notifications/initialized", notify=True, session=session, timeout=30)
     _, parsed = _rpc(
-        meta["mcp_url"],
+        mcp_url,
         token,
         "tools/call",
         {
@@ -283,6 +294,32 @@ def publish_workspace(note: str) -> dict[str, Any]:
         session=session,
         timeout=180,
     )
+    return parsed
+
+
+def publish_workspace(note: str) -> dict[str, Any]:
+    """Publish the current workspace through MCP deploy_web_project."""
+    token = mcp_token()
+    if not token:
+        raise StoreError("未配置发版凭证", 503)
+    meta = _publish_meta()
+    archive = pack_workspace()
+    parsed: dict[str, Any] = {}
+    last_error: Exception | None = None
+    for mcp_url in _mcp_urls(meta):
+        try:
+            parsed = _publish_with_url(note, token, meta, archive, mcp_url)
+            last_error = None
+            break
+        except StoreError as exc:
+            last_error = exc
+        except Exception as exc:
+            last_error = StoreError("发版失败", 502)
+            last_error.__cause__ = exc
+    if last_error is not None:
+        if isinstance(last_error, StoreError):
+            raise last_error
+        raise StoreError("发版失败", 502)
     if parsed.get("error"):
         raise StoreError("发版失败", 502)
     result = parsed.get("result") if isinstance(parsed.get("result"), dict) else parsed
