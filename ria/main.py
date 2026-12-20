@@ -160,7 +160,7 @@ def developed_app(project_key: str):
 def _persist_enabled(project_key: str) -> bool:
     project = require_developing(project_key)
     selection = project.get("techSelection") if isinstance(project.get("techSelection"), dict) else {}
-    return str(selection.get("storage") or "") == "json" and str(selection.get("backend") or "") == "fastapi"
+    return str(selection.get("architecture") or "") == "bs"
 
 
 @app.post("/projects/logo-generator/api/logo/generate")

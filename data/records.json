@@ -149,6 +149,45 @@
         "branch": "app",
         "baseCommit": "c363a81de73b9ca250741ce69a3dda18736d54ec"
       }
+    },
+    {
+      "id": "INC-006",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "技术选型太保守了，先选择是静态站点还是BS架构，BS架构需要选择服务端技术栈（python、nodejs、go), 禁止使用需要node_modules 依赖的前端语言，因为资源有限",
+      "changeType": "modify",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.5",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20",
+      "beforeSummary": "技术选型目录仅提供原生 HTML/JS、无独立后端或 Python FastAPI，以及浏览器本地或 JSON 存储。管理台按前端、后端、存储三项选择，无法先区分静态站点与 BS 架构，也不能选择 Node.js 或 Go 服务端。",
+      "afterSummary": "目标：把技术选型改成先选静态站点或 BS 架构；BS 架构再选服务端技术栈 Python、Node.js 或 Go。落地方案：目录与校验改为 architecture / frontend / serverStack；前端固定原生 HTML/JS，并拒绝 Vue、React、Angular 等需要 node_modules 的选项。静态站点启动后复制原型页；BS 架构启动后生成对应标准库服务端文件，管理台预览仍走当前 Python 工程接口。边界：不引入前端构建与 npm 依赖，不改原始需求原文，表单增量仍不写入 requirements.json。",
+      "impact": "调整技术选型目录、校验、管理台弹窗与启动研发脚手架；同步 README、AGENT 与种子增量记录。",
+      "affectedFiles": [
+        "index.html",
+        "ria/develop.py",
+        "ria/main.py",
+        "ria/templates/logo-generator-app.html",
+        "ria/templates/doc-kb-manager-app.html",
+        "ria/templates/python-logo-server.py",
+        "ria/templates/python-dockb-server.py",
+        "ria/templates/nodejs-logo-server.js",
+        "ria/templates/nodejs-dockb-server.js",
+        "ria/templates/go-logo-server.go",
+        "ria/templates/go-dockb-server.go",
+        "data/tech_catalog.json",
+        "data/records.json",
+        "data/requirements.json",
+        "data/cache_meta.json",
+        "README.md",
+        "AGENT.md"
+      ],
+      "note": "技术选型改为静态站点或 BS 架构，并开放服务端技术栈",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "app",
+        "baseCommit": "4cf65558704f63416a607638e3fe0d22e5f200fc"
+      }
     }
   ]
 }

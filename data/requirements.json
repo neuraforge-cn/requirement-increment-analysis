@@ -1,7 +1,7 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "app",
-  "generatedAt": "2026-12-20T11:20:00+08:00",
+  "generatedAt": "2026-12-20T21:58:00+08:00",
   "requirements": [
     {
       "id": "INC-001",
@@ -60,6 +60,18 @@
       "priority": "P1",
       "source": "seed",
       "versionTag": "v0.4",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20"
+    },
+    {
+      "id": "INC-006",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "技术选型太保守了，先选择是静态站点还是BS架构，BS架构需要选择服务端技术栈（python、nodejs、go), 禁止使用需要node_modules 依赖的前端语言，因为资源有限",
+      "changeType": "modify",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.5",
       "owner": "研发效能组",
       "createdAt": "2026-12-20"
     }

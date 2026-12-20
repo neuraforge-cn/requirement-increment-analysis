@@ -82,21 +82,24 @@ def validate_tech_selection(payload: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise StoreError("请完成技术选型")
     catalog = tech_catalog()
-    frontend = str(payload.get("frontend") or "").strip()
-    backend = str(payload.get("backend") or "").strip()
-    storage = str(payload.get("storage") or "").strip()
+    architecture = str(payload.get("architecture") or "").strip()
+    frontend = str(payload.get("frontend") or "native-js").strip() or "native-js"
+    server_stack = str(payload.get("serverStack") or "").strip()
+    forbidden = {str(item).strip().lower() for item in catalog.get("forbiddenFrontend") or []}
+    if architecture not in _catalog_ids(catalog, "architecture"):
+        raise StoreError("请选择静态站点或 BS 架构")
+    if frontend.lower() in forbidden or "node_modules" in frontend.lower():
+        raise StoreError("禁止使用需要 node_modules 依赖的前端语言")
     if frontend not in _catalog_ids(catalog, "frontend"):
-        raise StoreError("请选择前端技术")
-    if backend not in _catalog_ids(catalog, "backend"):
-        raise StoreError("请选择后端技术")
-    if storage not in _catalog_ids(catalog, "storage"):
-        raise StoreError("请选择存储方式")
-    if storage == "json" and backend != "fastapi":
-        raise StoreError("JSON 文件存储需要同时选择 Python FastAPI")
+        raise StoreError("前端仅允许原生 HTML/JS，禁止需要 node_modules 的技术")
+    if architecture == "static":
+        server_stack = ""
+    elif server_stack not in _catalog_ids(catalog, "serverStack"):
+        raise StoreError("请选择服务端技术栈")
     return {
+        "architecture": architecture,
         "frontend": frontend,
-        "backend": backend,
-        "storage": storage,
+        "serverStack": server_stack,
         "note": str(payload.get("note") or "").strip(),
         "selectedAt": date.today().isoformat(),
     }
@@ -130,11 +133,26 @@ def _template_text(name: str) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def _server_template(stack: str, project_key: str) -> tuple[str, str]:
+    mapping = {
+        ("python", "logo-generator"): ("python-logo-server.py", "server/app.py"),
+        ("python", "doc-kb-manager"): ("python-dockb-server.py", "server/app.py"),
+        ("nodejs", "logo-generator"): ("nodejs-logo-server.js", "server/server.js"),
+        ("nodejs", "doc-kb-manager"): ("nodejs-dockb-server.js", "server/server.js"),
+        ("go", "logo-generator"): ("go-logo-server.go", "server/main.go"),
+        ("go", "doc-kb-manager"): ("go-dockb-server.go", "server/main.go"),
+    }
+    item = mapping.get((stack, project_key))
+    if not item:
+        raise StoreError("当前项目尚未提供对应服务端模板")
+    return item
+
+
 def scaffold_app(project: dict[str, Any]) -> str:
     key = str(project.get("key") or "")
     selection = project.get("techSelection") if isinstance(project.get("techSelection"), dict) else {}
-    backend = str(selection.get("backend") or "")
-    if backend == "fastapi":
+    architecture = str(selection.get("architecture") or "")
+    if architecture == "bs":
         template = {
             "logo-generator": "logo-generator-app.html",
             "doc-kb-manager": "doc-kb-manager-app.html",
@@ -147,13 +165,18 @@ def scaffold_app(project: dict[str, Any]) -> str:
         html = html.replace("· 原型", "· 研发应用").replace("原型页", "研发应用")
         html = html.replace("业务项目原型", "业务项目研发应用")
     write_project_text(key, "app/index.html", html)
-    persist = str(selection.get("storage") or "") == "json"
-    if persist and key == "logo-generator":
-        write_project_json(key, "data/logo_history.json", {"records": []})
-    if persist and key == "doc-kb-manager":
-        from ria.apps.dockb import load_workspace
+    if architecture == "bs":
+        stack = str(selection.get("serverStack") or "")
+        template_name, target = _server_template(stack, key)
+        write_project_text(key, target, _template_text(template_name))
+        if stack == "go":
+            write_project_text(key, "server/go.mod", f"module {key}-server\n\ngo 1.22\n")
+        if key == "logo-generator":
+            write_project_json(key, "data/logo_history.json", {"records": []})
+        if key == "doc-kb-manager":
+            from ria.apps.dockb import load_workspace
 
-        load_workspace(persist=True)
+            load_workspace(persist=True)
     return f"projects/{key}/app/index.html"
 
 
@@ -171,7 +194,7 @@ def start_development(project_key: str) -> dict[str, Any]:
         if status == "delivered":
             raise StoreError("已交付项目不能重新启动研发")
         selection = target.get("techSelection")
-        if not isinstance(selection, dict) or not selection.get("frontend"):
+        if not isinstance(selection, dict) or not selection.get("architecture"):
             raise StoreError("请先完成技术选型")
         validate_tech_selection(selection)
         target["status"] = "developing"

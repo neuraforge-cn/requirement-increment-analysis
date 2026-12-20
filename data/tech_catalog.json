@@ -1,48 +1,64 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "app",
-  "note": "选型范围限定为当前 Python 发布运行时可直接托管的技术，不引入前端构建工具。",
+  "note": "先选择静态站点或 BS 架构。BS 架构再选择服务端技术栈。前端禁止使用需要 node_modules 依赖的语言或框架。",
+  "architecture": [
+    {
+      "id": "static",
+      "name": "静态站点",
+      "note": "只交付原生 HTML/JS 页面，不单独启动服务端进程。"
+    },
+    {
+      "id": "bs",
+      "name": "BS 架构",
+      "note": "浏览器访问页面，业务由服务端提供接口。"
+    }
+  ],
   "frontend": [
     {
       "id": "native-js",
       "name": "原生 HTML/JS",
-      "note": "单文件页面，无构建，可由当前 Python 工程直接托管。"
+      "note": "单文件页面，不安装 node_modules，不使用 Vue / React / Angular 等需构建的前端栈。"
     }
   ],
-  "backend": [
+  "serverStack": [
     {
-      "id": "none",
-      "name": "无独立后端",
-      "note": "业务逻辑保留在浏览器，适合先把原型落成可运行前端应用。"
+      "id": "python",
+      "name": "Python",
+      "note": "服务端使用 Python，可由当前工程托管或独立启动。"
     },
     {
-      "id": "fastapi",
-      "name": "Python FastAPI",
-      "note": "接口挂到当前工程同域路径，启动研发后提供真实读写与计算。"
+      "id": "nodejs",
+      "name": "Node.js",
+      "note": "服务端使用 Node.js 标准库，不引入 npm 依赖。"
+    },
+    {
+      "id": "go",
+      "name": "Go",
+      "note": "服务端使用 Go 标准库，不引入第三方模块。"
     }
   ],
-  "storage": [
-    {
-      "id": "memory",
-      "name": "浏览器本地",
-      "note": "数据留在当前浏览器，刷新后按页面实现决定是否保留。"
-    },
-    {
-      "id": "json",
-      "name": "JSON 文件",
-      "note": "服务端落盘到项目 data 目录，需同时选择 Python FastAPI。"
-    }
+  "forbiddenFrontend": [
+    "vue",
+    "react",
+    "angular",
+    "svelte",
+    "next",
+    "nuxt",
+    "vite",
+    "webpack",
+    "jquery-npm"
   ],
   "recommended": {
     "logo-generator": {
+      "architecture": "bs",
       "frontend": "native-js",
-      "backend": "fastapi",
-      "storage": "json"
+      "serverStack": "python"
     },
     "doc-kb-manager": {
+      "architecture": "bs",
       "frontend": "native-js",
-      "backend": "fastapi",
-      "storage": "json"
+      "serverStack": "python"
     }
   }
 }
