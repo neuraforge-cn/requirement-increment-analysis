@@ -3,8 +3,8 @@
   "org": "neuraforge-cn",
   "repo": "requirement-increment-analysis",
   "branch": "app",
-  "project": "ria-python-publish-check",
+  "project": "requirement-increment-analysis",
   "git_url": "https://github.com/neuraforge-cn/requirement-increment-analysis.git",
   "github_url": "https://github.com/neuraforge-cn/requirement-increment-analysis",
-  "deployed_at": "2026-12-20T04:53:03Z"
+  "deployed_at": "2026-12-20T05:01:30Z"
 }
