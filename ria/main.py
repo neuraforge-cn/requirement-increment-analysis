@@ -16,6 +16,7 @@ from ria.develop import (
     start_development,
     tech_catalog,
 )
+from ria.publish import publish_after_start_dev, publish_ready, publish_workspace
 from ria.service import bootstrap, register_increment, write_manual_document
 from ria.store import ROOT, StoreError, prototype_file, read_json
 
@@ -45,8 +46,8 @@ async def _json_body(request: Request) -> dict[str, Any] | JSONResponse:
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, Any]:
+    return {"status": "ok", "publishReady": publish_ready()}
 
 
 @app.get("/api/bootstrap")
@@ -90,7 +91,17 @@ async def api_tech_selection(project_key: str, request: Request) -> JSONResponse
 @app.post("/api/projects/{project_key}/start-dev")
 def api_start_dev(project_key: str) -> JSONResponse:
     try:
-        return _ok(start_development(project_key))
+        result = start_development(project_key)
+        result["publish"] = publish_after_start_dev(project_key)
+        return _ok(result)
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.post("/api/publish")
+def api_publish() -> JSONResponse:
+    try:
+        return _ok(publish_workspace("手动触发发版"))
     except StoreError as exc:
         return _from_store(exc)
 

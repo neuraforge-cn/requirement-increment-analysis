@@ -27,18 +27,18 @@
       "name": "研发文档与知识库优化平台",
       "category": "研发效能 / 知识管理",
       "owner": "研发效能组",
-      "status": "prototype",
+      "status": "developing",
       "desc": "集中沉淀研发文档与知识库条目，按知识规则比对正文、章节、术语、时效与关联，给出可采纳的优化建议并追踪更新记录。",
       "prototype": "projects/doc-kb-manager/prototype/index.html",
-      "app": "",
+      "app": "projects/doc-kb-manager/develop/index.html",
       "techSelection": {
-        "architecture": "static",
+        "architecture": "bs",
         "frontend": "native-js",
-        "serverStack": "",
+        "serverStack": "python",
         "note": "",
         "selectedAt": "2026-12-20"
       },
-      "startedAt": "",
+      "startedAt": "2026-12-20",
       "baselineCommit": "a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c",
       "updatedAt": "2026-12-20"
     }

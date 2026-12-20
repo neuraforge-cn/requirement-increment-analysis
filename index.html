@@ -998,17 +998,33 @@ async function saveTechSelection(){
     showToast(err.message || '技术选型保存失败');
   }
 }
+async function waitProjectDeveloping(projectKey){
+  for(let i=0;i<20;i++){
+    try{
+      await loadServerData();
+      const current = projectByKey(projectKey);
+      if(current && (current.status==='developing' || current.status==='delivered') && current.app) return true;
+    }catch(e){}
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+  return false;
+}
 async function startProjectDev(projectKey){
   const project = projectByKey(projectKey);
+  showToast((project.name || projectKey) + ' 正在启动研发并发版');
   try{
     const r = await fetch(appUrl('api/projects/'+projectKey+'/start-dev'), {method:'POST'});
     let j={}; try{ j=await r.json(); }catch(e){}
     if(!r.ok || j.code!==0) throw new Error(j.message || ('HTTP '+r.status));
     await loadServerData();
     refreshAll();
-    showToast((project.name || projectKey) + ' 已启动研发');
+    const publish = j.data && j.data.publish;
+    if(publish && publish.ok) showToast((project.name || projectKey) + ' 已启动研发并完成发版');
+    else showToast((project.name || projectKey) + ' 已启动研发，发版未完成：' + ((publish && publish.message) || '请稍后重试发版'));
   }catch(err){
-    showToast(err.message || '启动研发失败');
+    const started = await waitProjectDeveloping(projectKey);
+    refreshAll();
+    showToast(started ? ((project.name || projectKey) + ' 已启动研发，请确认发版结果') : (err.message || '启动研发失败'));
   }
 }
 function bindProjectCards(){
