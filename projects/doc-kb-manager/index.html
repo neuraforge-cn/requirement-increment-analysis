@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>研发文档与知识库优化平台 · 原型</title>
+<style>
+  :root{
+    --bg:#0f1620; --panel:#17212e; --panel-2:#1e2a3a; --line:#2c3a4d;
+    --text:#e6edf3; --muted:#9db1c5; --accent:#2dd4bf; --accent-2:#38bdf8;
+    --chip:#223044; --radius:12px;
+    --fresh:#2dd4bf; --stale:#f59e0b; --gap:#f87171; --review:#38bdf8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;font-size:15px}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  header.top{border-bottom:1px solid var(--line);padding:26px 0}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:24px}
+  .subtitle{color:var(--muted);margin-top:6px;max-width:760px}
+  .layout{display:grid;grid-template-columns:360px 1fr;gap:20px;margin:24px 0 60px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px}
+  .panel h3{font-size:15px;margin-bottom:14px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .field label{font-size:13px;color:var(--muted)}
+  .field input,.field select,.field textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:10px 12px;font-family:inherit;font-size:14px}
+  .field textarea{resize:vertical;min-height:64px}
+  .field input:focus,.field select:focus,.field textarea:focus{outline:1px solid var(--accent)}
+  .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:11px 18px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px}
+  .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+  .btn.small{padding:7px 12px;font-size:13px}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+  .toolbar select{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:8px 10px;font-family:inherit;font-size:13px}
+  .doc-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;cursor:pointer;transition:border-color .15s}
+  .card:hover{border-color:var(--accent)}
+  .card .doc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
+  .card .doc-title{font-size:15px;font-weight:600}
+  .card .doc-desc{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card .doc-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px}
+  .badge{font-size:12px;padding:2px 10px;border-radius:8px;background:var(--chip);color:var(--muted)}
+  .badge.type{background:var(--panel-2)}
+  .st{font-size:12px;padding:2px 10px;border-radius:8px;font-weight:600}
+  .st-fresh{color:var(--fresh)} .st-stale{color:var(--stale)} .st-gap{color:var(--gap)} .st-review{color:var(--review)}
+  .kb-item{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--panel-2)}
+  .kb-item .kb-title{font-size:14px;font-weight:600;margin-bottom:4px}
+  .kb-item .kb-points{color:var(--muted);font-size:13px}
+  .kb-item .kb-cat{margin-top:6px}
+  .suggest{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--panel-2)}
+  .suggest input{margin-top:5px}
+  .suggest .s-body{flex:1}
+  .suggest .s-title{font-size:14px;font-weight:600}
+  .suggest .s-desc{color:var(--muted);font-size:13px}
+  .suggest.adopted{opacity:.55}
+  .tag{font-size:11px;padding:1px 8px;border-radius:6px;background:var(--chip);color:var(--muted);margin-left:6px}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .modal-mask.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:620px;width:100%;max-height:84vh;overflow:auto}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+  .modal-head h3{font-size:16px}
+  .modal-close{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px;line-height:1}
+  .back{display:inline-block;margin-top:18px;color:var(--accent-2);font-size:14px}
+  .stat-row{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:16px;font-size:13px;color:var(--muted)}
+  .stat-row b{color:var(--text)}
+  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:13px;display:none;z-index:60}
+  @media(max-width:900px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="kicker">业务项目原型 · doc-kb-manager</div>
+    <h1>研发文档与知识库优化平台 · 原型</h1>
+    <p class="subtitle">集中管理研发文档与知识库条目，基于知识库自动比对文档内容，识别内容缺口、信息过期、术语与口径不一致及关联缺失，输出优化建议并追踪采纳状态。本原型为前端静态交互演示，不接真实检索与大模型。</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="layout">
+    <!-- 左：知识库维护 -->
+    <section class="panel">
+      <h3>知识库条目</h3>
+      <div id="kb-list"></div>
+      <div class="field">
+        <label>新增知识条目 · 标题</label>
+        <input id="kb-title" placeholder="如：接口覆盖写入规则">
+      </div>
+      <div class="field">
+        <label>分类</label>
+        <select id="kb-cat">
+          <option>需求闭环</option><option>接口契约</option><option>运维基线</option><option>数据口径</option><option>协同规范</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>要点</label>
+        <textarea id="kb-points" placeholder="沉淀可复用的规则、经验与约束"></textarea>
+      </div>
+      <button class="btn small" id="btn-add-kb">入库知识条目</button>
+    </section>
+
+    <!-- 右：文档与优化建议 -->
+    <section>
+      <div class="toolbar">
+        <select id="f-status">
+          <option value="">全部状态</option>
+          <option value="fresh">新鲜</option>
+          <option value="review">待更新</option>
+          <option value="stale">过期</option>
+          <option value="gap">缺口</option>
+        </select>
+        <select id="f-type">
+          <option value="">全部类型</option>
+          <option>需求</option><option>设计</option><option>接口</option><option>运维</option><option>规范</option><option>流程</option>
+        </select>
+        <button class="btn ghost small" id="btn-scan">按知识库扫描优化</button>
+        <span class="badge" id="count-badge">文档 0</span>
+      </div>
+      <div class="stat-row" id="stat-row"></div>
+      <div class="doc-list" id="doc-list"></div>
+    </section>
+  </div>
+</main>
+
+<!-- 文档详情 / 优化建议弹窗 -->
+<div class="modal-mask" id="mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">文档详情</h3>
+      <button class="modal-close" id="modal-close" aria-label="关闭">×</button>
+    </div>
+    <div class="stat-row" id="modal-meta"></div>
+    <h3 style="font-size:14px;margin-bottom:10px">关联知识条目</h3>
+    <div id="modal-kb" style="margin-bottom:18px"></div>
+    <h3 style="font-size:14px;margin-bottom:10px">优化建议</h3>
+    <div id="modal-suggest"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ==================== 种子数据 ==================== */
+const STATUS_META = {
+  fresh:  { label:'新鲜', cls:'st-fresh' },
+  review: { label:'待更新', cls:'st-review' },
+  stale:  { label:'过期', cls:'st-stale' },
+  gap:    { label:'缺口', cls:'st-gap' }
+};
+const SUGGEST_META = {
+  supplement:{ label:'补充章节' }, update:{ label:'更新过期内容' },
+  unify:{ label:'统一术语' }, link:{ label:'补齐关联' }
+};
+
+let KB = [
+  { id:'KB-01', cat:'需求闭环', title:'增量需求两段式记录', points:'原始需求原文不改写；改造前记录基线快照；改造后沉淀全面理解与边界。' },
+  { id:'KB-02', cat:'接口契约', title:'/mcp/json 覆盖写入语义', points:'文件不存在则创建；已存在整文件替换为提交 JSON，未提交字段会被清除；写入前先 GET 全量再整份回写；路径禁穿越。' },
+  { id:'KB-03', cat:'运维基线', title:'部署与回滚必备项', points:'每次发布需记录版本、变更摘要、配置项与回滚步骤；原型页与数据文件须随整包发布。' },
+  { id:'KB-04', cat:'数据口径', title:'两份需求 JSON 职责划分', points:'requirements.json 为种子只读镜像，表单不写入；manual_increments.json 收录表单登记的手动增量。' }
+];
+
+let DOCS = [
+  { id:'DOC-01', type:'流程', title:'需求管理与原型设计概述', desc:'说明单仓库多项目管理台的定位、闭环步骤与原型组织方式。', status:'fresh', kb:['KB-01','KB-04'], updatedAt:'2026-12-19',
+    suggestions:[
+      { type:'supplement', title:'补充角色分工说明', desc:'当前未明确产品、研发在登记增量中的职责边界，可按 KB-01 两段式记录补一段说明。', adopted:false }
+    ] },
+  { id:'DOC-02', type:'接口', title:'/mcp/json 接口契约', desc:'描述写入请求体、覆盖语义、校验规则与错误返回。', status:'review', kb:['KB-02'], updatedAt:'2026-12-18',
+    suggestions:[
+      { type:'update', title:'补充覆盖写入清除示例', desc:'按 KB-02 补一组「旧对象 → 部分提交 → 剩余字段被清除」的示例。', adopted:false },
+      { type:'unify', title:'术语统一为「整文件覆盖」', desc:'文中「合并写入」「增量写入」表述与最新口径不一致，需统一。', adopted:false }
+    ] },
+  { id:'DOC-03', type:'运维', title:'部署与发布流程', desc:'记录打包排除项、MCP 发布方式与线上复核要点。', status:'gap', kb:['KB-03'], updatedAt:'2026-12-17',
+    suggestions:[
+      { type:'supplement', title:'补齐回滚步骤', desc:'按 KB-03 当前文档缺少回滚操作与配置项清单，属于内容缺口。', adopted:false },
+      { type:'link', title:'关联接口契约文档', desc:'发布前读取已发布 JSON 的链路与 DOC-02 相关，建议建立双向关联。', adopted:false }
+    ] },
+  { id:'DOC-04', type:'规范', title:'数据源划分规范', desc:'定义需求清单、手动增量、记录与项目元数据四类 JSON 的来源与写入方式。', status:'stale', kb:['KB-04'], updatedAt:'2026-12-10',
+    suggestions:[
+      { type:'update', title:'同步最新界面口径', desc:'数据源说明已改为弹窗展示，文档截图与描述需随最新界面更新。', adopted:false },
+      { type:'unify', title:'对齐文件命名', desc:'文档中旧文件名与现行 data/ 目录命名不一致，需统一。', adopted:false }
+    ] }
+];
+
+/* ==================== 工具 ==================== */
+function $(id){ return document.getElementById(id); }
+function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function kbById(id){ return KB.find(k=>k.id===id); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',1800); }
+
+/* ==================== 渲染：知识库 ==================== */
+function renderKB(){
+  $('kb-list').innerHTML = KB.map(k=>`
+    <div class="kb-item">
+      <div class="kb-title">${escapeHtml(k.id)} · ${escapeHtml(k.title)}</div>
+      <div class="kb-points">${escapeHtml(k.points)}</div>
+      <div class="kb-cat"><span class="badge type">${escapeHtml(k.cat)}</span></div>
+    </div>`).join('') || '<div class="empty">暂无知识条目</div>';
+}
+
+/* ==================== 渲染：文档 ==================== */
+function filteredDocs(){
+  const fs=$('f-status').value, ft=$('f-type').value;
+  return DOCS.filter(d=>(!fs||d.status===fs)&&(!ft||d.type===ft));
+}
+
+function renderStats(){
+  const total=DOCS.length;
+  const todo=DOCS.filter(d=>d.status!=='fresh').length;
+  const adopted=DOCS.reduce((n,d)=>n+d.suggestions.filter(s=>s.adopted).length,0);
+  const totalSug=DOCS.reduce((n,d)=>n+d.suggestions.length,0);
+  $('stat-row').innerHTML = `<span><b>${total}</b> 篇文档</span><span><b>${todo}</b> 待优化</span><span><b>${adopted}/${totalSug}</b> 建议已采纳</span>`;
+}
+
+function renderDocs(){
+  const list=filteredDocs();
+  $('count-badge').textContent='文档 '+list.length;
+  $('doc-list').innerHTML = list.map(d=>{
+    const st=STATUS_META[d.status];
+    const open=d.suggestions.filter(s=>!s.adopted).length;
+    return `<div class="card" data-id="${d.id}">
+      <div class="doc-top">
+        <div class="doc-title">${escapeHtml(d.title)}</div>
+        <span class="st ${st.cls}">${st.label}</span>
+      </div>
+      <div class="doc-desc">${escapeHtml(d.desc)}</div>
+      <div class="doc-meta">
+        <span class="badge type">${escapeHtml(d.type)}</span>
+        <span class="badge">${d.kb.length} 条关联知识</span>
+        <span class="badge">${open} 条待处理建议</span>
+        <span class="badge">更新于 ${d.updatedAt}</span>
+      </div>
+    </div>`;
+  }).join('') || '<div class="empty">无匹配文档。</div>';
+}
+
+/* ==================== 弹窗 ==================== */
+let modalDocId=null;
+function openDoc(id){
+  const d=DOCS.find(x=>x.id===id); modalDocId=id;
+  const st=STATUS_META[d.status];
+  $('modal-title').textContent=d.title;
+  $('modal-meta').innerHTML=`<span class="badge type">${escapeHtml(d.type)}</span><span class="st ${st.cls}">${st.label}</span><span class="badge">更新于 ${d.updatedAt}</span>`;
+  $('modal-kb').innerHTML=d.kb.map(k=>{
+    const e=kbById(k);
+    return e?`<div class="kb-item"><div class="kb-title">${escapeHtml(e.id)} · ${escapeHtml(e.title)}</div><div class="kb-points">${escapeHtml(e.points)}</div></div>`:'';
+  }).join('') || '<div class="empty">暂无关联知识。</div>';
+  renderSuggest();
+  $('mask').classList.add('open');
+}
+
+function renderSuggest(){
+  const d=DOCS.find(x=>x.id===modalDocId);
+  $('modal-suggest').innerHTML=d.suggestions.map((s,i)=>`
+    <label class="suggest ${s.adopted?'adopted':''}">
+      <input type="checkbox" data-i="${i}" ${s.adopted?'checked':''}>
+      <div class="s-body">
+        <div class="s-title">${escapeHtml(s.title)}<span class="tag">${SUGGEST_META[s.type].label}</span></div>
+        <div class="s-desc">${escapeHtml(s.desc)}</div>
+      </div>
+    </label>`).join('') || '<div class="empty">暂无优化建议。</div>';
+}
+
+function closeModal(){ $('mask').classList.remove('open'); }
+
+/* ==================== 事件 ==================== */
+$('btn-add-kb').addEventListener('click',()=>{
+  const title=$('kb-title').value.trim(), points=$('kb-points').value.trim();
+  if(!title||!points){ toast('请填写标题与要点'); return; }
+  const id='KB-'+String(KB.length+1).padStart(2,'0');
+  KB.push({ id, cat:$('kb-cat').value, title, points });
+  $('kb-title').value=''; $('kb-points').value='';
+  renderKB(); toast('知识条目已入库');
+});
+
+$('doc-list').addEventListener('click',e=>{
+  const card=e.target.closest('.card'); if(card) openDoc(card.dataset.id);
+});
+
+$('modal-suggest').addEventListener('change',e=>{
+  const cb=e.target.closest('input'); if(!cb) return;
+  const d=DOCS.find(x=>x.id===modalDocId);
+  d.suggestions[+cb.dataset.i].adopted=cb.checked;
+  renderSuggest(); renderStats(); renderDocs();
+});
+
+$('f-status').addEventListener('change',renderDocs);
+$('f-type').addEventListener('change',renderDocs);
+
+$('btn-scan').addEventListener('click',()=>{
+  // 原型演示：按知识库重新比对一遍（确定性，不接外部检索）
+  renderDocs(); renderStats();
+  toast('已按知识库完成扫描，建议见各文档卡片');
+});
+
+$('modal-close').addEventListener('click',closeModal);
+$('mask').addEventListener('click',e=>{ if(e.target===$('mask')) closeModal(); });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+
+/* 首屏渲染 */
+renderKB(); renderStats(); renderDocs();
+</script>
+</body>
+</html>

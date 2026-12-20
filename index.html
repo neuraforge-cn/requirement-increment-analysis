@@ -368,6 +368,8 @@ const STATUS_META = {
 const REPO = 'neuraforge-cn/requirement-increment-analysis';
 const BRANCH = 'main';
 const BASE_COMMIT = 'd36639aaf64c6c33d75c9ac4a68303cbc1f421f';
+/* 本次分析所依据的最新已拉取基线（HEAD），用于新记录回溯。 */
+const HEAD_COMMIT = '331469ada57c87baf07f233745e2c016e883b977';
 const STORE_KEY = 'ria-records-v2';
 
 /* 服务端 JSON 写入通道：/mcp/json（同域，免 token）。
@@ -391,7 +393,10 @@ const SRC_META = {
 const PROJECTS = [
   { key:'logo-generator', name:'Logo 自动生成软件', category:'品牌设计', owner:'产品组', status:'active',
     desc:'输入品牌名与关键词，规则化生成多套候选 Logo，支持深浅背景预览与 SVG 下载的原型。',
-    prototype:'projects/logo-generator/index.html', baselineCommit:BASE_COMMIT, updatedAt:'2026-12-19' }
+    prototype:'projects/logo-generator/index.html', baselineCommit:BASE_COMMIT, updatedAt:'2026-12-19' },
+  { key:'doc-kb-manager', name:'研发文档与知识库优化平台', category:'研发效能 / 知识管理', owner:'研发效能组', status:'active',
+    desc:'集中沉淀研发文档与知识库条目，自动比对知识与文档内容，给出缺口、过期与术语一致性的优化建议并追踪更新。',
+    prototype:'projects/doc-kb-manager/index.html', baselineCommit:HEAD_COMMIT, updatedAt:'2026-12-20' }
 ];
 
 /* ==================== 增量记录（种子数据集） ====================
@@ -409,7 +414,16 @@ const SEED = [
     impact:'新增项目原型页 projects/logo-generator/index.html；管理台登记项目与增量记录。',
     affectedFiles:['projects/logo-generator/index.html','index.html','data/projects.json','data/records.json'],
     note:'需求分析与原型交付',
-    githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT } }
+    githubRef:{ repo:REPO, branch:BRANCH, baseCommit:BASE_COMMIT } },
+  { id:'INC-002', projectKey:'doc-kb-manager',
+    rawReq:'请开一个新的项目，用来管理研发文档和基于知识库自动优化更新。',
+    changeType:'add', status:'completed', priority:'P1', versionTag:'v0.1', owner:'研发效能组', createdAt:'2026-12-20',
+    beforeSummary:'现有基线仅含「Logo 自动生成软件」项目，无研发文档管理、知识库沉淀与文档自动优化类项目及原型。',
+    afterSummary:'目标：集中管理研发文档（需求、设计、接口、部署、复盘等），将可复用经验沉淀为知识库条目，并由知识库自动比对文档内容，识别内容缺口、信息过期、术语/口径不一致与关联缺失，输出优化建议清单并追踪采纳状态。MVP 范围：文档目录与分类/状态筛选；知识库条目维护；文档-知识关联；优化建议（补充章节、更新过期内容、统一术语、补齐关联）；建议采纳与更新记录。边界：原型为前端静态信息架构与交互演示，不接真实向量检索与大模型改写；后续可扩展知识抽取、版本 diff、协同评审、自动改写与定时扫描。',
+    impact:'新增项目原型页 projects/doc-kb-manager/index.html；管理台登记项目与增量记录。',
+    affectedFiles:['projects/doc-kb-manager/index.html','index.html','data/projects.json','data/records.json','data/requirements.json'],
+    note:'项目立项与原型交付',
+    githubRef:{ repo:REPO, branch:BRANCH, baseCommit:HEAD_COMMIT } }
 ];
 
 /* ==================== 手动增量（镜像 data/manual_increments.json） ====================

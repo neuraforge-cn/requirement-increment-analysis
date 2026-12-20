@@ -27,6 +27,33 @@
         "branch": "main",
         "baseCommit": "d36639aaf64c6c33d75c9ac4a68303cbc1f421f"
       }
+    },
+    {
+      "id": "INC-002",
+      "projectKey": "doc-kb-manager",
+      "rawReq": "请开一个新的项目，用来管理研发文档和基于知识库自动优化更新。",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.1",
+      "owner": "研发效能组",
+      "createdAt": "2026-12-20",
+      "beforeSummary": "现有基线仅含「Logo 自动生成软件」项目，无研发文档管理、知识库沉淀与文档自动优化类项目及原型。",
+      "afterSummary": "目标：集中管理研发文档（需求、设计、接口、部署、复盘等），将可复用经验沉淀为知识库条目，并由知识库自动比对文档内容，识别内容缺口、信息过期、术语/口径不一致与关联缺失，输出优化建议清单并追踪采纳状态。MVP 范围：文档目录与分类/状态筛选；知识库条目维护；文档-知识关联；优化建议（补充章节、更新过期内容、统一术语、补齐关联）；建议采纳与更新记录。边界：原型为前端静态信息架构与交互演示，不接真实向量检索与大模型改写；后续可扩展知识抽取、版本 diff、协同评审、自动改写与定时扫描。",
+      "impact": "新增项目原型页 projects/doc-kb-manager/index.html；管理台登记项目与增量记录。",
+      "affectedFiles": [
+        "projects/doc-kb-manager/index.html",
+        "index.html",
+        "data/projects.json",
+        "data/records.json",
+        "data/requirements.json"
+      ],
+      "note": "项目立项与原型交付",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "main",
+        "baseCommit": "331469ada57c87baf07f233745e2c016e883b977"
+      }
     }
   ]
 }

@@ -12,6 +12,17 @@
       "prototype": "projects/logo-generator/index.html",
       "baselineCommit": "d36639aaf64c6c33d75c9ac4a68303cbc1f421f",
       "updatedAt": "2026-12-19"
+    },
+    {
+      "key": "doc-kb-manager",
+      "name": "研发文档与知识库优化平台",
+      "category": "研发效能 / 知识管理",
+      "owner": "研发效能组",
+      "status": "active",
+      "desc": "集中沉淀研发文档与知识库条目，自动比对知识与文档内容，给出缺口、过期与术语一致性的优化建议并追踪更新。",
+      "prototype": "projects/doc-kb-manager/index.html",
+      "baselineCommit": "331469ada57c87baf07f233745e2c016e883b977",
+      "updatedAt": "2026-12-20"
     }
   ]
 }

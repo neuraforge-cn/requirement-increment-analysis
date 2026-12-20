@@ -16,7 +16,7 @@
 6. **发布前复核对齐**：再次 `read_published_json` 拉取已发布手动增量覆盖本地，按 `id` 对齐对应需求的完成状态（`status`）等字段，再打包发布。
 7. **发布**：调用 MCP `deploy_static_project` 覆盖发布；每条增量绑定 `baseCommit` 支持回溯。
 
-> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）1 个项目、1 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
+> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、2 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
 
 ## 功能
 
@@ -38,7 +38,8 @@ requirement-increment-analysis/
 │   ├── requirements.json           # 全量需求清单（需求 + 类型 + 完成状态 + 来源）
 │   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 ├── projects/
-│   └── logo-generator/index.html     # Logo 自动生成软件原型
+│   ├── logo-generator/index.html     # Logo 自动生成软件原型
+│   └── doc-kb-manager/index.html    # 研发文档与知识库优化平台原型
 ├── README.md
 ├── AGENT.md                         # 新接手 Agent 标准化作业流程
 └── .mcp-publish.json                # MCP 发布元数据（服务回写）
