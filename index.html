@@ -58,8 +58,8 @@
 
   .proj-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;margin-bottom:26px}
   .proj{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:10px}
-  .proj-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-  .proj-head > div{min-width:0;flex:1}
+  .proj-head{min-width:0}
+  .proj-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
   .proj-name{font-size:17px;font-weight:700}
   .proj-desc{color:var(--muted);font-size:14px}
   .proj-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
@@ -593,11 +593,11 @@ function renderProjects(records){
       ? `<a class="btn ghost" href="${escapeHtml(p.app)}">研发应用</a>` : '';
     return `<div class="proj" data-project="${escapeHtml(p.key)}">
       <div class="proj-head">
-        <div>
+        <div class="proj-title">
           <div class="proj-name">${escapeHtml(p.name)}</div>
-          <div class="proj-desc">${escapeHtml(p.desc)}</div>
+          <span class="badge proj-status ${st.cls}">${st.label}</span>
         </div>
-        <span class="badge proj-status ${st.cls}">${st.label}</span>
+        <div class="proj-desc">${escapeHtml(p.desc)}</div>
       </div>
       <div class="proj-stats">
         <span><b>${rs.length}</b> 条增量</span>
