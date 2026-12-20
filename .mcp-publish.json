@@ -2,9 +2,9 @@
   "source": "mcp",
   "org": "neuraforge-cn",
   "repo": "requirement-increment-analysis",
-  "branch": "main",
+  "branch": "feature/app-development",
   "project": "requirement-increment-analysis",
   "git_url": "https://github.com/neuraforge-cn/requirement-increment-analysis.git",
   "github_url": "https://github.com/neuraforge-cn/requirement-increment-analysis",
-  "deployed_at": "2026-12-20T03:45:01Z"
+  "deployed_at": "2026-12-20T03:59:23Z"
 }
