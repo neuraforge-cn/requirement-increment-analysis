@@ -1,6 +1,6 @@
 # 需求增量更新与分析 · 多项目管理台（requirement-increment-analysis）
 
-单仓库多项目的**需求管理与原型设计**静态站点。所有业务项目都作为逻辑条目维护在本仓库内，**不单独开设 GitHub 仓库**。入口文件为 `index.html`，原生 JS、无构建工具；清单读取为静态资源，「登记增量」表单通过同域 `/mcp/json` 接口增量写入服务端 JSON 文件，接口不可用时降级为浏览器本地草稿。
+单仓库多项目的**需求管理与原型设计** Python Web 工程。所有业务项目都作为逻辑条目维护在本仓库内，**不单独开设 GitHub 仓库**。入口由 `app.py` 启动 FastAPI 服务，管理台页面为 `index.html`；清单从 `data/*.json` 读取，「登记增量」表单通过同域 `mcp/json` 写入 `data/manual_increments.json`，接口不可用时降级为浏览器本地草稿。
 
 > **新接手的 Agent**：先读 [`AGENT.md`](./AGENT.md)，其中固化了写入前分支同步 → 基线校验 → 需求沉淀 → 原型改造 → 理解回填 → 种子数据同步 → 自检 → MCP 发布 → 本地分支同步 → 线上复核的标准闭环、数据模型、MCP 工具契约与红线清单。
 
@@ -15,10 +15,10 @@
 5. **改造原型 / 需求**：在对应项目原型上改造，记录影响文件。
 6. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
 7. **发布前复核对齐**：再次 `read_published_json` 拉取已发布手动增量覆盖本地，按 `id` 对齐对应需求的完成状态（`status`）等字段，再打包发布。
-8. **发布**：调用 MCP `deploy_static_project` 覆盖发布，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
+8. **发布**：调用 MCP `deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
 9. **发布后同步本地分支**：`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则自动快进同步，再做线上复核。
 
-> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、2 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
+> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）2 个项目、3 条增量记录；后续新增需求可在页面表单登记，也可由对话中的需求沉淀写入种子数据。
 
 ## 功能
 
@@ -32,12 +32,19 @@
 
 ```
 requirement-increment-analysis/
-├── index.html                       # 管理台唯一入口（HTML + 内联 CSS/JS，单文件自包含）
+├── start.py                         # Python 启动入口，监听环境变量 PORT
+├── app.py                           # 本地兼容入口
+├── app.json                         # Web 发布描述：runtime=python，command=python3 start.py
+├── requirements.txt                 # Python 依赖
+├── ria/                             # FastAPI 应用与 JSON 存储
+│   ├── main.py
+│   └── store.py
+├── index.html                       # 管理台页面（原生 JS，启动后从 /api/bootstrap 加载数据）
 ├── data/
 │   ├── projects.json                # 项目元数据
-│   ├── records.json                 # 种子增量记录镜像
+│   ├── records.json                 # 种子增量记录
 │   ├── manual_increments.json       # 手动登记增量文件（表单登记条目）
-│   ├── requirements.json           # 全量需求清单（需求 + 类型 + 完成状态 + 来源）
+│   ├── requirements.json            # 全量需求清单（需求 + 类型 + 完成状态 + 来源）
 │   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 ├── projects/
 │   ├── logo-generator/index.html     # Logo 自动生成软件原型
@@ -46,6 +53,15 @@ requirement-increment-analysis/
 ├── AGENT.md                         # 新接手 Agent 标准化作业流程
 └── .mcp-publish.json                # MCP 发布元数据（服务回写）
 ```
+
+## 本地启动
+
+```bash
+python -m pip install -r requirements.txt
+python start.py
+```
+
+默认监听 `8000`；发布环境使用 `PORT`。
 
 ## 数据模型（每条增量记录）
 
@@ -69,31 +85,31 @@ requirement-increment-analysis/
 
 ### 需求与增量数据文件
 
-- **`data/requirements.json`（全量需求清单 · 种子基线）**：仅收录种子 / 正式基线需求（内联 `SEED`），每条含需求描述、类型 `changeType`、完成状态 `status`、优先级、来源 `source`；**不收录表单登记的手动增量**，表单不写入该文件。
-- **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；提交时先 GET 当前清单，内存按 id 去重追加，再经 `/mcp/json` 整文件覆盖写回；写入失败时降级为浏览器本地草稿。
+- **`data/requirements.json`（全量需求清单 · 种子基线）**：仅收录种子 / 正式基线需求，每条含需求描述、类型 `changeType`、完成状态 `status`、优先级、来源 `source`；**不收录表单登记的手动增量**，表单不写入该文件。
+- **`data/manual_increments.json`（手动增量）**：表单「登记增量」产生的增量条目完整记录；提交时先 GET 当前清单，内存按 id 去重追加，再经同域 `mcp/json` 整文件覆盖写回；写入失败时降级为浏览器本地草稿。
 - 发布时整包上传，两份 JSON 随仓库进入最新版本；本地清单查不到目标需求时，先发布一版触发服务器 → GitHub 推送，再拉取核对，避免把服务器已有内容误判为缺失。
 
 ## 更新方式
 
-1. **页面内登记**：表单填写后，前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加，再 POST `/mcp/json` 整文件覆盖写回（不做字段合并）；**不回写 `data/requirements.json`**，手动增量只进 `manual_increments.json`。
+1. **页面内登记**：表单填写后，前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加，再 POST 同域 `mcp/json` 整文件覆盖写回（不做字段合并）；**不回写 `data/requirements.json`**，手动增量只进 `manual_increments.json`。
 2. **降级兜底**：接口不可用或写入报错时，条目暂存浏览器 localStorage 草稿，可导出 JSON / Markdown 存档，也可清空草稿。
-3. **重新打包发布**：经 MCP 覆盖发布；服务端已写入的条目在下次整包发布前应先拉取核对，避免被仓库旧清单覆盖。
+3. **重新打包发布**：经 MCP `deploy_web_project` 覆盖发布；服务端已写入的条目在下次整包发布前应先拉取核对，避免被仓库旧清单覆盖。
 
 ## 代码归属与 MCP 发布
 
-- 源码仓库：<https://github.com/neuraforge-cn/requirement-increment-analysis>（分支 `main`）
+- 源码仓库：<https://github.com/neuraforge-cn/requirement-increment-analysis>（当前开发分支以本地检出为准）
 - MCP 服务 `model-site-monitor`：`http://8.145.62.249:9410/mcp`
   - `list_github_commit_log`：查询指定分支提交记录，比对本地 / 远端 HEAD；工程已有分支和 Git 地址时传入 `branch` 与 `git_url`
   - `pull_github_archive`：按仓库名拉取最新代码与提交号
   - `read_published_json`：读取已发布项目中的 JSON 文件（开工前 / 发布前拉取 `data/manual_increments.json` 同步本地）
-  - `write_published_json`：覆盖写入已发布项目中的 JSON 文件（等价下方 REST `/mcp/json`）
-  - `deploy_static_project`：上传 zip，按项目目录名判断新增 / 更新覆盖；工程已有分支和 Git 地址时传入 `branch` 与 `git_url`
+  - `write_published_json`：覆盖写入已发布项目中的 JSON 文件
+  - `deploy_web_project`：上传 Python / Node / Go Web 工程 zip，按项目目录名判断新增 / 更新覆盖；工程已有分支和 Git 地址时传入 `branch` 与 `git_url`
   - 项目名：`requirement-increment-analysis`
-  - 对外入口：`http://8.145.62.249:9410/p/requirement-increment-analysis/`
-- **`/mcp/json`（REST 写接口，同域免 token）**：`POST /mcp/json`
+  - 对外入口：`http://8.145.62.249:9410/s/requirement-increment-analysis/`
+- **同域 `mcp/json`（由本 Python 工程提供）**：`POST mcp/json`
   - 请求体：`{ "project_name": "<项目名>", "path": "data/xxx.json", "content": "<JSON 字符串>" }`
   - `path` 为项目内 `.json` 相对路径，禁止 `..` 与 `.git`；`content` 是 JSON 序列化后的字符串（不是对象）。
-  - 行为：文件不存在则创建并补齐目录；已存在则**整文件覆盖替换**为本次提交的 JSON（不做字段合并）；写入前校验 JSON，落盘为缩进规范格式。
+  - 行为：仅允许写入 `data/manual_increments.json`；已存在则**整文件覆盖替换**为本次提交的 JSON（不做字段合并）；写入前校验 JSON，落盘为缩进规范格式。
   - 覆盖语义下，提交前必须先 GET 现有内容，补齐全部顶层字段（含元数据）与完整数组后整份回写；只提交部分字段会导致旧字段被清除。
   - 返回：`{ "code": 0, "message": "ok", "data": { project_name, path, created, content } }`；参数不合法返回 `422`。
 
@@ -101,7 +117,7 @@ requirement-increment-analysis/
 
 ```bash
 cd requirement-increment-analysis
-zip -r requirement-increment-analysis.zip index.html README.md AGENT.md data projects .mcp-publish.json
+zip -r requirement-increment-analysis.zip start.py app.py app.json requirements.txt ria index.html README.md AGENT.md data projects .mcp-publish.json .gitignore
 ```
 
-将 zip 的 Base64 传入 `deploy_static_project` 的 `archive_base64`，`project_name` 填 `requirement-increment-analysis`。
+将 zip 的 Base64 传入 `deploy_web_project` 的 `archive_base64`，`project_name` 填 `requirement-increment-analysis`。不要打包 `.venv`。

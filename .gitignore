@@ -1,3 +1,7 @@
 *.zip
 *.png
 .DS_Store
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

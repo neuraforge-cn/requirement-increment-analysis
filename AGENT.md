@@ -2,7 +2,7 @@
 
 > 本文档面向**新接手本仓库的 Agent**：当本工程的 GitHub 代码被交给另一个 Agent，希望它复现同样的「需求增量更新与分析 → 原型改造 → 发布上线」目的时，严格按本文档执行。
 >
-> 新 Agent 开工第一步：读本文件 → `README.md` → `index.html` 内联的 `PROJECTS` / `SEED` 种子数据，先弄清已有项目、已有增量记录和当前基线，再动手改代码。
+> 新 Agent 开工第一步：读本文件 → `README.md` → `data/projects.json` / `data/records.json` 与 `index.html`，先弄清已有项目、已有增量记录和当前基线，再动手改代码。
 >
 > **写入任务约束**：每次任务一旦明确包含写入（改文件、改数据、写 JSON、打包发布等），必须先比较当前仓库分支是否落后远端；落后则先同步最新代码，再开始写入。
 
@@ -11,8 +11,8 @@
 ## 1. 目标与产物
 
 - **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。
-- **站点产物**：入口 `index.html`（HTML + 内联 CSS/JS，单文件自包含，原生 JS、无构建工具）；清单读取为静态资源，登记条目经同域 `/mcp/json` REST 接口增量写入服务端 JSON 文件。
-- **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 覆盖发布为静态站点。写入任务开工前必须比较当前分支是否落后，落后则先同步最新代码；发布成功后若服务端向当前分支写入了新提交，必须再次检查本地分支是否落后，落后则自动同步。
+- **站点产物**：Python Web 工程。`app.py` 启动 FastAPI，管理台页面为 `index.html`（原生 JS、无构建工具）；清单由 `/api/bootstrap` 与 `data/*.json` 提供，登记条目经同域 `mcp/json` 写入 `data/manual_increments.json`。
+- **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 的 `deploy_web_project` 覆盖发布为 Python Web 工程。写入任务开工前必须比较当前分支是否落后，落后则先同步最新代码；发布成功后若服务端向当前分支写入了新提交，必须再次检查本地分支是否落后，落后则自动同步。
 
 ## 2. 接入信息（环境常量）
 
@@ -22,10 +22,10 @@
 | 分支 | 以当前本地分支为准；发布与提交查询传入该分支。历史约定中的基线分支为 `main` |
 | MCP 项目名（`project_name`） | `requirement-increment-analysis` |
 | MCP 端点 | `http://8.145.62.249:9410/mcp` |
-| 对外入口 | `http://8.145.62.249:9410/p/requirement-increment-analysis/` |
-| 服务端根目录 | `/www/wwwroot/projects/requirement-increment-analysis` |
-| 原型访问前缀 | `http://8.145.62.249:9410/p/requirement-increment-analysis/projects/<key>/` |
-| JSON 写接口 | `POST /mcp/json`（同域，免 token；契约见 §5） |
+| 对外入口 | `http://8.145.62.249:9410/s/requirement-increment-analysis/` |
+| 服务端根目录 | `/www/wwwroot/apps/requirement-increment-analysis` |
+| 原型访问前缀 | `http://8.145.62.249:9410/s/requirement-increment-analysis/projects/<key>/` |
+| JSON 写接口 | 同域 `POST mcp/json`（由本 Python 工程提供，免 token；契约见 §5） |
 
 **凭证约定（红线）**
 
@@ -36,22 +36,27 @@
 
 ```
 requirement-increment-analysis/
-├── index.html                       # 管理台唯一入口（内联 CSS/JS，种子数据在此文件内）
+├── start.py                         # Python 启动入口，监听 PORT
+├── app.py                           # 本地兼容入口
+├── app.json                         # Web 发布描述，runtime=python，command=python3 start.py
+├── requirements.txt                 # Python 依赖
+├── ria/                             # FastAPI 应用与 JSON 存储
+├── index.html                       # 管理台页面（启动后从 /api/bootstrap 加载数据）
 ├── README.md                        # 项目说明
 ├── AGENT.md                         # 本文件：新 Agent 作业流程
 ├── .mcp-publish.json                # MCP 发布元数据（服务端回写，勿手改业务字段）
 ├── .gitignore
 ├── data/
-│   ├── projects.json                # 项目元数据镜像（与 index.html 的 PROJECTS 保持一致）
-│   ├── records.json                 # 种子增量记录镜像（与 index.html 的 SEED 保持一致）
+│   ├── projects.json                # 项目元数据（页面启动后加载）
+│   ├── records.json                 # 种子增量记录
 │   ├── manual_increments.json       # 手动登记增量文件（表单登记条目，已入库部分；见 3.4）
-│   ├── requirements.json            # 全量需求清单（仅种子/正式基线 SEED，不含表单手动增量；见 3.4）
+│   ├── requirements.json            # 全量需求清单（仅种子/正式基线，不含表单手动增量；见 3.4）
 │   └── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 └── projects/
     └── <project-key>/index.html    # 各项目独立原型页
 ```
 
-### 3.1 项目对象（`index.html` 的 `PROJECTS`，镜像到 `data/projects.json`）
+### 3.1 项目对象（`data/projects.json`，页面启动后加载）
 
 | 字段 | 说明 |
 | --- | --- |
@@ -65,7 +70,7 @@ requirement-increment-analysis/
 | `baselineCommit` | 该项目当前分析所依据的基线提交号 |
 | `updatedAt` | 最近更新日期 `YYYY-MM-DD` |
 
-### 3.2 增量记录（`index.html` 的 `SEED`，镜像到 `data/records.json`）
+### 3.2 增量记录（`data/records.json`，页面启动后加载）
 
 | 字段 | 说明 |
 | --- | --- |
@@ -91,23 +96,23 @@ requirement-increment-analysis/
 - **`status`**：`pending` 待处理 · `in-progress` 改造中 · `review` 待评审 · `completed` 已完成
 - **`priority`**：`P0` 最高 · `P1` · `P2`
 
-> 镜像一致性要求：`data/projects.json`、`data/records.json` 必须与 `index.html` 内联的 `PROJECTS`、`SEED` 逐条一致；改完种子数据后必须同步两个镜像文件。
+> 一致性要求：页面展示以 `data/projects.json`、`data/records.json` 为准；改完种子数据后必须同步这两个文件，并保证 `/api/bootstrap` 返回一致。
 
 ### 3.4 需求与增量的两份 JSON 文件
 
 | 文件 | 职责 | 来源标记 `source` |
 | --- | --- | --- |
-| `data/requirements.json` | **全量需求清单（种子基线）**：仅收录种子 / 正式基线需求（内联 `SEED`），每条含需求描述 `rawReq`、类型 `changeType`、完成状态 `status`、优先级、项目、日期；**不收录表单登记的手动增量，表单不写入该文件** | `seed` |
-| `data/manual_increments.json` | **手动登记增量**：通过「登记增量」表单产生的增量条目完整记录；已入库部分对应页面内联 `MANUAL`，本地草稿为 `draft` | `manual` / `draft` |
+| `data/requirements.json` | **全量需求清单（种子基线）**：仅收录种子 / 正式基线需求（`data/records.json`），每条含需求描述 `rawReq`、类型 `changeType`、完成状态 `status`、优先级、项目、日期；**不收录表单登记的手动增量，表单不写入该文件** | `seed` |
+| `data/manual_increments.json` | **手动登记增量**：通过「登记增量」表单产生的增量条目完整记录；已入库部分由页面启动后加载，本地草稿为 `draft` | `manual` / `draft` |
 
-- 页面内联对应物：`SEED`（种子基线）、`MANUAL`（已入库手动增量，启动时从 `data/manual_increments.json` 拉取回填）、`localStorage`（浏览器本地草稿 `draft`）；`allRecords()` 按 `seed → manual → draft` 合并去重，**仅用于清单视图浏览**，不落盘为 `requirements.json`。
+- 页面对应物：种子基线来自 `data/records.json`，已入库手动增量启动时从 `data/manual_increments.json` 拉取回填，`localStorage` 保存浏览器本地草稿 `draft`；`allRecords()` 按 `seed → manual → draft` 合并去重，**仅用于清单视图浏览**，不落盘为 `requirements.json`。
 - 来源标记：`seed` 种子基线（已入库）、`manual` 手动增量（已入库）、`draft` 本地草稿（仅浏览器，降级兜底）。
 - 表单提交时：前端先 GET 当前 `data/manual_increments.json`，内存按 id 去重追加条目，再 POST `/mcp/json` **整文件覆盖**写回；**不回写 `data/requirements.json`**。接口不可用 / 报错时降级为 `localStorage` 草稿，待恢复后再升格。
 
 ## 4. 标准工作闭环（每次任务按序执行）
 
 ### 步骤 0 · 读取现状
-读 `AGENT.md`、`README.md`、`index.html` 的 `PROJECTS` / `SEED`、`data/*.json`，确认已有项目、记录与当前基线提交号。
+读 `AGENT.md`、`README.md`、`data/*.json`、`index.html` 与 `ria/`，确认已有项目、记录与当前基线提交号。
 
 ### 步骤 0.1 · 写入任务开工前检查分支并同步（必做）
 每次任务明确包含写入后、动手改仓库前，必须比较当前分支是否落后；落后则先同步最新代码：
@@ -129,7 +134,7 @@ requirement-increment-analysis/
 ### 步骤 0.5 · 开工前拉取已发布增量（必做，避免基于旧本地清单工作）
 1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。
 2. 将返回的 `content` 原样写回本地 `data/manual_increments.json`（规范缩进）；服务端可能存在表单已登记、但尚未随整包进入 GitHub 的条目，不能只看本地文件判定缺失。
-3. 按 `id` 比对本地内联 `MANUAL` 与镜像：服务端新增条目补入；已存在条目先记录其 `status`（完成状态）等可变字段，供后续对齐。`rawReq` 原始需求不被覆盖改写。
+3. 按 `id` 比对本地手动增量与镜像：服务端新增条目补入；已存在条目先记录其 `status`（完成状态）等可变字段，供后续对齐。`rawReq` 原始需求不被覆盖改写。
 
 ### 步骤 1 · 基线校验（拉取前必做，避免依赖旧缓存）
 1. 读取 `data/cache_meta.json` 的 `cachedCommit`（无缓存视为空）。
@@ -143,17 +148,17 @@ requirement-increment-analysis/
 | `matched = false`，远端 `head` 与本地不一致 | 调 `pull_github_archive` 拉取最新归档，解压到工作区，**逐文件核对**：数据文件 / 原型与远端一致后，再在其上叠加本次改动 |
 
 4. 拉取成功后回写 `data/cache_meta.json`：`cachedCommit = 远端 head`、`cacheUpdatedAt` 为当前时间（带 +08:00 时区）。
-5. **本地清单查不到目标需求时先触发推送**：若要实现的需求在本地 `SEED` / `MANUAL` / `requirements.json` / `records.json` 中都不存在，不要直接判定为新需求——该需求可能已在服务器上、但尚未推送到 GitHub。此时先调一次 `deploy_static_project` 发布一版，触发服务器 → GitHub 推送同步，再 `pull_github_archive` 拉取最新核对，确认确实缺失后再新建记录。
+5. **本地清单查不到目标需求时先触发推送**：若要实现的需求在本地 `records.json` / `manual_increments.json` / `requirements.json` 中都不存在，不要直接判定为新需求——该需求可能已在服务器上、但尚未推送到 GitHub。此时先调一次 `deploy_web_project` 发布一版，触发服务器 → GitHub 推送同步，再 `pull_github_archive` 拉取最新核对，确认确实缺失后再新建记录。
 
 ### 步骤 2 · 登记原始需求
-- 增量需求有两种来源：① 页面「登记增量」表单录入，经 `/mcp/json` 写入服务端 `data/manual_increments.json`，失败时暂存 `localStorage` 草稿；② 对话过程中沉淀，由助手写入内联种子数据 `SEED`。
+- 增量需求有两种来源：① 页面「登记增量」表单录入，经同域 `mcp/json` 写入服务端 `data/manual_increments.json`，失败时暂存 `localStorage` 草稿；② 对话过程中沉淀，由助手写入 `data/records.json`。
 - 无论哪种来源，都逐字记录用户原始说法到 `rawReq`；后续理解与改造均以此为准。
 
 ### 步骤 3 · 写改造前基线
 基于最新基线，在 `beforeSummary` 记录改造前原型 / 需求现状快照（新增项目可写空基线说明）。
 
 ### 步骤 4 · 改造原型 / 需求
-- **新项目**：新建 `projects/<key>/index.html`，在 `PROJECTS` 增加条目。
+- **新项目**：新建 `projects/<key>/index.html`，在 `data/projects.json` 增加条目。
 - **已有项目**：改造对应原型页与需求描述。
 - 遵循第 7 节代码约束。
 
@@ -161,9 +166,9 @@ requirement-increment-analysis/
 在 `afterSummary` 写清：目标、功能边界、落地方案、与基线的差异、影响范围；补全 `impact`、`affectedFiles`、`versionTag`、`owner`、`createdAt`、`githubRef.baseCommit`。
 
 ### 步骤 6 · 同步种子数据与镜像
-1. 编辑 `index.html` 的 `PROJECTS` / `SEED` / `MANUAL`。
+1. 以 `data/projects.json`、`data/records.json` 为种子基线；页面启动后通过 `/api/bootstrap` 加载，不再把种子数据内联进 `index.html`。
 2. 同步 `data/projects.json`、`data/records.json`，逐条对齐。
-3. 重生成 `data/manual_increments.json`（手动增量：`MANUAL` + 待升格草稿）；`data/requirements.json` 仅对齐 `SEED` 种子基线（类型 + 完成状态 + 来源），**不混入手动增量与草稿**。
+3. 重生成 `data/manual_increments.json`（手动增量 + 待升格草稿）；`data/requirements.json` 仅对齐种子基线（类型 + 完成状态 + 来源），**不混入手动增量与草稿**。
 4. 如有流程性说明变化，同步更新 `README.md`。
 
 ### 步骤 7 · 自检（发布前必过）
@@ -178,8 +183,9 @@ requirement-increment-analysis/
 4. 完成上述对齐后再进入打包发布；未对齐前不要打包，防止本地旧状态覆盖服务端最新状态。
 
 ### 步骤 8 · 打包并通过 MCP 发布
-- 打包静态站点（见第 8 节），zip 内为站点根目录内容。
-- 调 `deploy_static_project` 覆盖发布；**不执行 `git push`**。
+- 打包 Python 工程（见第 8 节），zip 内为工程根目录内容，且根目录含 `app.json`。
+- 调 `deploy_web_project` 覆盖发布 Python 工程；**不执行 `git push`**。
+- zip 根目录必须包含 `app.json`，`runtime` 为 `python`，且不要打包 `.venv`。
 - 工程已有分支和 Git 地址时，必须同时传入 `branch`（当前本地分支）和 `git_url`（`origin` 仓库地址）。
 
 ### 步骤 8.5 · 发布后检查本地分支并自动同步（必做）
@@ -213,10 +219,11 @@ requirement-increment-analysis/
 | --- | --- | --- |
 | `list_github_commit_log` | `project_name`, `branch`, `git_url`, `limit`, `local_commit` | `head`（远端 HEAD sha）、`matched`（本地是否一致）、`commits[]`（`sha`/`message`/`author`/`committed_at`）、实际使用的 `branch` / `git_url`。工程已有分支和 Git 地址时必须传入 |
 | `pull_github_archive` | `project_name` | `commit`、`file_count`、`archive_bytes`、`archive_base64`（zip，不含 `.git`） |
-| `deploy_static_project` | `project_name`, `archive_base64`, `branch`, `git_url`, `description`, `note` | `action`（`new`/`update`）、`public_url`、`root_path`、`entries[]`、实际使用的 `branch` / `git_url`。工程已有分支和 Git 地址时必须传入 |
+| `deploy_web_project` | `project_name`, `archive_base64`, `branch`, `git_url`, `description`, `note` | `action`（`create`/`update`）、`public_url`、`runtime`、`status`、实际使用的 `branch` / `git_url`。zip 根需含 `app.json`。工程已有分支和 Git 地址时必须传入 |
+| `deploy_static_project` | `project_name`, `archive_base64`, `branch`, `git_url`, `description`, `note` | 仅静态站点使用；本工程已改为 Python Web，发布走 `deploy_web_project` |
 | `read_published_json` | `project_name`, `path` | `project_name`、`path`、`content`（解析后的 JSON 对象）；文件不存在 / 非 JSON / 不规范时抛 `ValueError`。用于开工前与发布前拉取已发布的 `data/manual_increments.json` |
 | `write_published_json` | `project_name`, `path`, `content`（JSON 字符串） | 是否新建 `created`、写入后的规范 JSON；路径非法 / JSON 不规范抛 `ValueError`。仅支持 JSON 文件，对应 REST `/mcp/json` |
-| `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node/Go 工程用；纯静态站点不用 |
+| `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node / Go / Python Web 工程用；本工程发布走此工具 |
 | `list_static_services` | 无 | 已发布静态服务列表 |
 
 **发布入参说明**
@@ -229,7 +236,7 @@ requirement-increment-analysis/
 
 ### 5.1 REST 写接口 `/mcp/json`
 
-- 方法 / 路径：`POST /mcp/json`，同域调用，**不携带 token**（浏览器可直连）；等价于 MCP 工具 `write_published_json`，Agent 侧优先走 MCP 工具调用。
+- 方法 / 路径：同域 `POST mcp/json`，由本 Python 工程提供，**不携带 token**（浏览器可直连）。发布侧如需直接改已发布 JSON，仍可用 MCP 工具 `write_published_json`。
 - 请求体（JSON）：
 
 ```json
@@ -251,7 +258,7 @@ requirement-increment-analysis/
 
 ### 6.1 新增一个项目
 1. 目录：`projects/<key>/index.html`，`<key>` 用 kebab-case，与现有项目不重名。
-2. `PROJECTS` 追加：补齐 3.1 全部字段；`prototype` 指向新原型路径；`baselineCommit` 取当前依据基线。
+2. `data/projects.json` 追加：补齐 3.1 全部字段；`prototype` 指向新原型路径；`baselineCommit` 取当前依据基线。
 3. 原型页可独立运行：内联 CSS/JS，相对路径引用本仓库资源；不依赖外部构建。
 4. 同步 `data/projects.json`。
 
@@ -265,25 +272,27 @@ requirement-increment-analysis/
 
 ## 7. 代码与原型约束
 
-- **单文件自包含**：一个 `.html` 到手可用；CSS 写 `<style>`、JS 写 `<script>` 内联块，不拆 `.js` / `.css`，不引入构建工具。
+- **Python 工程**：后端使用 FastAPI；发布启动入口 `start.py`，监听环境变量 `PORT`。`app.json` 的 command 使用 `python3 start.py`。依赖写在 `requirements.txt`，不上传 `.venv`。
+- **页面仍单文件**：管理台与各原型页保持一个 `.html`；CSS 写 `<style>`、JS 写 `<script>` 内联块，不拆 `.js` / `.css`，不引入前端构建工具。
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
-- **数据内联**：`file://` 下不能依赖 `fetch` 读本地 JSON；固定数据内联进 JS，`data/*.json` 作镜像 / 导出存档。线上经 HTTP 访问时可 fetch `data/*.json`；写操作仅走 `/mcp/json`，前端不持有 token。
+- **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；写操作仅走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。前端不持有 token。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。
 
 ## 8. 打包与发布要点
 
-打包目录为站点根目录，排除项：`.git/`、`assets/`（临时素材）、`*.zip`、`*.png`、`.DS_Store`、`__pycache__/`。
+打包目录为工程根目录，排除项：`.git/`、`.venv/`、`assets/`（临时素材）、`*.zip`、`*.png`、`.DS_Store`、`__pycache__/`。
 
 ```bash
 cd requirement-increment-analysis
 zip -r requirement-increment-analysis.zip \
+  start.py app.py app.json requirements.txt ria \
   index.html README.md AGENT.md .mcp-publish.json .gitignore \
   data projects
 ```
 
-随后：读取 zip 字节 → Base64 → 调 `deploy_static_project`：
+随后：读取 zip 字节 → Base64 → 调 `deploy_web_project`：
 
 ```json
 {
@@ -296,7 +305,7 @@ zip -r requirement-increment-analysis.zip \
 }
 ```
 
-发布返回 `action: update`（覆盖）或 `action: new`（新建），并给出 `public_url` 即视为受理成功。随后必须执行步骤 8.5：检查本地分支是否落后，落后则自动同步。
+发布返回 `action: update`（覆盖）或 `action: create`（新建），并给出 `public_url` 即视为受理成功。随后必须执行步骤 8.5：检查本地分支是否落后，落后则自动同步。
 
 ## 9. 自检与线上复核清单
 
@@ -306,12 +315,12 @@ zip -r requirement-increment-analysis.zip \
 - [ ] 已 `list_github_commit_log` 比对缓存；不一致才拉取，拉取后核对文件
 - [ ] `rawReq` 为逐字原文，未改写
 - [ ] 发布前已再次 `read_published_json` 复核，并按 `id` 对齐对应需求完成状态（`status`）
-- [ ] `PROJECTS` / `SEED` / `MANUAL` 与 `data/projects.json` / `data/records.json` / `data/manual_increments.json` 逐条一致
+- [ ] `data/projects.json` / `data/records.json` / `data/manual_increments.json` 与页面加载结果逐条一致
 - [ ] `data/requirements.json` 仅对齐 `SEED` 种子基线（类型、状态、来源齐全），**不含手动增量 / 草稿**
 - [ ] 枚举值合法（类型 / 状态 / 优先级），编号连续
 - [ ] 页面语法 / 控制台 0 错误，无已下线控件 / 函数残留引用
 - [ ] 打包排除 `.git`、临时素材、zip、截图
-- [ ] 已 `deploy_static_project` 发布，并传入当前 `branch` 与 `git_url`，未自行 `git push`
+- [ ] 已 `deploy_web_project` 发布 Python 工程，并传入当前 `branch` 与 `git_url`，未自行 `git push`
 - [ ] 发布后已检查本地分支；落后时已自动同步到 `origin/<当前分支>`
 - [ ] 线上入口、`data/*.json`、原型页均 200，线上内容含本次变更
 - [ ] `cache_meta.json` 的 `cachedCommit` 已对齐本次远端基线
@@ -324,7 +333,7 @@ zip -r requirement-increment-analysis.zip \
 - **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
 - **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
 - **拉取返回空 / 无归档**：检查 `project_name` 拼写、仓库是否私有、凭证是否有效；直连端点，不走代理。
-- **数据文件与页面不一致**：以页面内联种子为准，回写 `data/*.json` 镜像后重新发布。
+- **数据文件与页面不一致**：以 `data/*.json` 为准，核对 `/api/bootstrap` 返回后重新发布。
 - **不确定是否该覆盖线上**：本工程约定覆盖发布即生效；除明确要求保留旧版外，改动后自动发布，不再二次确认。
 - **写入前本地分支落后**：任务明确有写入时，必须先比较当前分支与远端；落后则先同步最新代码，再开始写入。无法确认是否落后时停止写入。
 - **发布后本地分支落后**：MCP 发布可能向当前分支写入新提交。发布成功后必须 `git fetch` 并比较本地 `HEAD` 与 `origin/<当前分支>`；落后且可快进时自动同步，禁止用强制推送或丢弃不一致的本地改动来“对齐”。
@@ -335,6 +344,6 @@ zip -r requirement-increment-analysis.zip \
 2. 任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。
 3. 表单登记或对话沉淀原始需求 → 写改造前基线 → 改造 `projects/<key>/` 原型 → 回填改造后理解。
 4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
-5. 自检通过后打包 Base64，`deploy_static_project` 覆盖发布，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。
+5. 自检通过后打包 Base64，`deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。
 6. 发布后检查本地分支是否落后，落后则自动同步到 `origin/<当前分支>`。
 7. 不自行 `git push`；不入库密钥；原始需求逐字保留。
