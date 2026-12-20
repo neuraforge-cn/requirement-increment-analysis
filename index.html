@@ -58,7 +58,8 @@
 
   .proj-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:18px;margin-bottom:26px}
   .proj{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:20px;display:flex;flex-direction:column;gap:10px}
-  .proj-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .proj-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .proj-head > div{min-width:0;flex:1}
   .proj-name{font-size:17px;font-weight:700}
   .proj-desc{color:var(--muted);font-size:14px}
   .proj-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}
@@ -121,11 +122,14 @@
   .toast.show{display:block}
   .proj a,.proj button{cursor:pointer}
   .proj-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+  .proj-actions a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+  .proj-actions a.btn:hover{text-decoration:none}
   .tech-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .badge.tech-tag{background:rgba(45,212,191,.12);color:var(--accent)}
   .badge.st-prototype{background:rgba(56,189,248,.15);color:var(--accent-2)}
   .badge.st-developing{background:rgba(45,212,191,.15);color:var(--accent)}
   .badge.st-delivered{background:rgba(52,211,153,.15);color:var(--ok)}
+  .badge.proj-status{flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:24px;min-width:72px;padding:0 10px;border-radius:8px;font-size:12px;line-height:1;white-space:nowrap}
   .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
   .btn.danger{background:rgba(239,68,68,.15);color:var(--danger)}
   .form-actions .hint{color:var(--muted);font-size:13px}
@@ -585,15 +589,15 @@ function renderProjects(records){
     const rs = records.filter(r=>r.projectKey===p.key);
     const done = rs.filter(r=>r.status==='completed').length;
     const st = projectStatus(p);
-    const appLink = (p.status==='developing' || p.status==='delivered') && p.app
-      ? `<a class="badge" href="${escapeHtml(p.app)}">研发应用</a>` : '';
+    const appBtn = (p.status==='developing' || p.status==='delivered') && p.app
+      ? `<a class="btn ghost" href="${escapeHtml(p.app)}">研发应用</a>` : '';
     return `<div class="proj" data-project="${escapeHtml(p.key)}">
       <div class="proj-head">
         <div>
           <div class="proj-name">${escapeHtml(p.name)}</div>
           <div class="proj-desc">${escapeHtml(p.desc)}</div>
         </div>
-        <span class="badge ${st.cls}">${st.label}</span>
+        <span class="badge proj-status ${st.cls}">${st.label}</span>
       </div>
       <div class="proj-stats">
         <span><b>${rs.length}</b> 条增量</span>
@@ -602,13 +606,13 @@ function renderProjects(records){
       </div>
       <div class="proj-meta">
         <span class="badge">${escapeHtml(p.category)}</span>
-        <a class="badge" href="${escapeHtml(p.prototype)}">原型页面</a>
-        ${appLink}
         <span class="badge">基线 ${p.baselineCommit.slice(0,7)}</span>
         <span class="badge">更新于 ${p.updatedAt}</span>
       </div>
       <div class="proj-meta">${techTags(p.techSelection)}</div>
       <div class="proj-actions">
+        <a class="btn ghost" href="${escapeHtml(p.prototype)}">原型页面</a>
+        ${appBtn}
         <button class="btn ghost" type="button" data-list="${escapeHtml(p.key)}">需求清单</button>
         <button class="btn ghost" type="button" data-tech="${escapeHtml(p.key)}">修改技术选型</button>
         <button class="btn" type="button" data-start="${escapeHtml(p.key)}" ${p.status==='developing'||p.status==='delivered'?'disabled':''}>${p.status==='developing'?'已启动研发':(p.status==='delivered'?'已交付':'启动研发')}</button>
