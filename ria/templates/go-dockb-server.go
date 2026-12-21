@@ -245,6 +245,66 @@ func main() {
 			writeJSON(w, 200, map[string]any{"code": 0, "message": "ok", "data": scanAll(root, workspace)})
 			return
 		}
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/api/dockb/kb/update") {
+			payload, err := readJSON(r)
+			if err != nil {
+				writeJSON(w, 422, map[string]any{"code": 422, "message": "请求参数不正确"})
+				return
+			}
+			kbID := strings.TrimSpace(toString(payload["id"]))
+			title := strings.TrimSpace(toString(payload["title"]))
+			if title == "" {
+				writeJSON(w, 422, map[string]any{"code": 422, "message": "请输入知识标题"})
+				return
+			}
+			kb, _ := workspace["kb"].([]any)
+			found := false
+			for _, item := range kb {
+				row, _ := item.(map[string]any)
+				if toString(row["id"]) == kbID {
+					row["title"] = title
+					row["cat"] = toString(payload["cat"])
+					row["points"] = toString(payload["points"])
+					row["requiredSections"] = payload["requiredSections"]
+					row["requiredTerms"] = payload["requiredTerms"]
+					row["forbiddenTerms"] = payload["forbiddenTerms"]
+					row["appliesToTypes"] = payload["appliesToTypes"]
+					found = true
+				}
+			}
+			if !found {
+				writeJSON(w, 404, map[string]any{"code": 404, "message": "知识条目不存在"})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"code": 0, "message": "ok", "data": scanAll(root, workspace)})
+			return
+		}
+		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/api/dockb/kb/delete") {
+			payload, err := readJSON(r)
+			if err != nil {
+				writeJSON(w, 422, map[string]any{"code": 422, "message": "请求参数不正确"})
+				return
+			}
+			kbID := strings.TrimSpace(toString(payload["id"]))
+			kb, _ := workspace["kb"].([]any)
+			kept := []any{}
+			found := false
+			for _, item := range kb {
+				row, _ := item.(map[string]any)
+				if toString(row["id"]) == kbID {
+					found = true
+					continue
+				}
+				kept = append(kept, item)
+			}
+			if !found {
+				writeJSON(w, 404, map[string]any{"code": 404, "message": "知识条目不存在"})
+				return
+			}
+			workspace["kb"] = kept
+			writeJSON(w, 200, map[string]any{"code": 0, "message": "ok", "data": scanAll(root, workspace)})
+			return
+		}
 		if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/api/dockb/kb") {
 			payload, err := readJSON(r)
 			if err != nil {

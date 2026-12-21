@@ -435,6 +435,16 @@
     </div>
   </div>
 </div>
+<div class="modal-mask" id="devlog-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="devlog-modal-title">
+    <div class="modal-head">
+      <h3 id="devlog-modal-title">研发记录</h3>
+      <button class="modal-close" id="devlog-modal-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <p class="src-note">这里展示该项目每次扫描、分析与应用开发的过程记录。</p>
+    <div id="devlog-body"></div>
+  </div>
+</div>
 <div class="modal-mask" id="strategy-modal" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="strategy-modal-title">
     <div class="modal-head">
@@ -507,6 +517,8 @@ const PROJECT_STATUS_META = {
   active: { label:'原型阶段', cls:'st-prototype' }
 };
 let TECH_CATALOG = { architecture:[], frontend:[], serverStack:[], forbiddenFrontend:[], recommended:{} };
+const DEV_RECORDS = [];
+const DEV_BUGS = [];
 let TECH_PROJECT_KEY = '';
 let START_PROJECT_KEY = '';
 let STRATEGY_PROJECT_KEY = '';
@@ -549,6 +561,10 @@ async function loadServerData(){
   const manualRecords = boot.manual && Array.isArray(boot.manual.records) ? boot.manual.records : [];
   manualRecords.forEach(x=>MANUAL.push({...x, source:'manual'}));
   TECH_CATALOG = boot.techCatalog || TECH_CATALOG;
+  DEV_RECORDS.length = 0;
+  (Array.isArray(boot.devRecords)?boot.devRecords:[]).forEach(x=>DEV_RECORDS.push(x));
+  DEV_BUGS.length = 0;
+  (Array.isArray(boot.devBugs)?boot.devBugs:[]).forEach(x=>DEV_BUGS.push(x));
   if(boot.cache && boot.cache.cachedCommit){
     HEAD_COMMIT = boot.cache.cachedCommit;
     BASE_COMMIT = boot.cache.cachedCommit;
@@ -710,6 +726,7 @@ function renderProjects(records){
         ${projectStarted(p) ? '' : `<button class="btn ghost" type="button" data-tech="${escapeHtml(p.key)}">技术选型</button>`}
         ${projectStarted(p) ? '' : `<button class="btn" type="button" data-start="${escapeHtml(p.key)}">启动研发</button>`}
         ${projectStarted(p) ? `<button class="btn ghost" type="button" data-strategy="${escapeHtml(p.key)}">研发策略</button>` : ''}
+        ${projectStarted(p) ? `<button class="btn ghost" type="button" data-devlog="${escapeHtml(p.key)}">研发记录</button>` : ''}
         ${projectStarted(p) ? `<button class="btn" type="button" data-close-version="${escapeHtml(p.key)}">版本结项</button>` : ''}
       </div>
     </div>`;
@@ -771,6 +788,28 @@ function resetFilters(){
   $('f-status').value = '';
   renderList();
 }
+function openDevLog(projectKey){
+  const project = projectByKey(projectKey);
+  $('devlog-modal-title').textContent = '研发记录 · ' + (project.name || projectKey);
+  const rows = DEV_RECORDS.filter(item => item.projectKey === projectKey).slice().reverse();
+  const bugs = DEV_BUGS.filter(item => item.projectKey === projectKey);
+  const bugHtml = bugs.length
+    ? `<div class="panel" style="margin-bottom:14px"><h3>缺陷跟踪</h3>${bugs.map(item=>`<div class="history-item" style="margin-top:8px"><b>${escapeHtml(item.id||'')} · ${escapeHtml(item.title||'')}</b><div class="muted">${escapeHtml(item.status==='resolved'?'已解决':'未解决')} · ${escapeHtml(item.detail||'')}</div></div>`).join('')}</div>`
+    : '';
+  $('devlog-body').innerHTML = bugHtml + (rows.map(item=>{
+    const scan = item.scan || {};
+    const actions = (item.actions||[]).map(act=>`<li>${escapeHtml(act.title||'')} · ${escapeHtml(act.status||'')} · ${escapeHtml(act.detail||'')}${(act.files&&act.files.length)?' · '+act.files.map(escapeHtml).join('、'):''}</li>`).join('');
+    const missing = (scan.missingIds||[]).map(escapeHtml).join('、') || '无';
+    return `<div class="panel" style="margin-bottom:14px">
+      <h3>${escapeHtml(item.id||'')} · ${escapeHtml(item.finishedAt||item.startedAt||'')}</h3>
+      <p>${escapeHtml(item.summary||'')}</p>
+      <p class="muted">结果：${escapeHtml(item.result||'')} ｜ 需求 ${scan.requirementCount||0} 条 ｜ 未实现 ${scan.unimplementedCount||0} 条 ｜ 缺口 ${missing}</p>
+      <ul style="margin:8px 0 0 18px">${actions || '<li>无开发动作</li>'}</ul>
+    </div>`;
+  }).join('') || '<div class="empty">暂无研发记录。执行 scripts/run_dev_round.py 后会在这里展示过程。</div>');
+  $('devlog-modal').hidden = false;
+}
+function closeDevLog(){ $('devlog-modal').hidden = true; }
 function openProjectList(projectKey){
   $('search').value = '';
   $('f-type').value = '';
@@ -1224,6 +1263,8 @@ function bindProjectCards(){
     if(startBtn){ e.preventDefault(); openStartModal(startBtn.dataset.start); return; }
     const strategyBtn = e.target.closest('[data-strategy]');
     if(strategyBtn){ e.preventDefault(); openStrategyModal(strategyBtn.dataset.strategy); return; }
+    const devlogBtn = e.target.closest('[data-devlog]');
+    if(devlogBtn){ e.preventDefault(); openDevLog(devlogBtn.dataset.devlog); return; }
     const closeBtn = e.target.closest('[data-close-version]');
     if(closeBtn){ e.preventDefault(); closeProjectVersion(closeBtn.dataset.closeVersion); return; }
   });
@@ -1260,9 +1301,14 @@ function bindStrategyModal(){
   $('strategy-modal').addEventListener('click', e=>{ if(e.target===$('strategy-modal')) closeStrategyModal(); });
   document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('strategy-modal').hidden) closeStrategyModal(); });
 }
+function bindDevLogModal(){
+  $('devlog-modal-close').addEventListener('click', closeDevLog);
+  $('devlog-modal').addEventListener('click', e=>{ if(e.target===$('devlog-modal')) closeDevLog(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('devlog-modal').hidden) closeDevLog(); });
+}
 
 (async function init(){
-  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards(); bindTechModal(); bindStartModal(); bindStrategyModal();
+  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards(); bindTechModal(); bindStartModal(); bindStrategyModal(); bindDevLogModal();
   $('btn-add').addEventListener('click',registerItem);
   $('btn-reset-form').addEventListener('click',resetForm);
   $('btn-export-json').addEventListener('click',exportJson);

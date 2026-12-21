@@ -257,6 +257,44 @@ def apply_patch(doc: dict[str, Any], suggestion: dict[str, Any]) -> None:
         doc["updatedAt"] = TODAY
 
 
+def update_kb(workspace: dict[str, Any], payload: dict[str, Any]) -> dict[str, Any]:
+    kb_id = str(payload.get("id") or "").strip()
+    target = _kb_by_id(workspace, kb_id)
+    if not target:
+        raise StoreError("知识条目不存在", 404)
+    title = str(payload.get("title") or "").strip()
+    cat = str(payload.get("cat") or "").strip()
+    points = str(payload.get("points") or "").strip()
+    if not title:
+        raise StoreError("请输入知识标题")
+    if not cat:
+        raise StoreError("请选择分类")
+    if not points:
+        raise StoreError("请输入要点")
+    target["title"] = title
+    target["cat"] = cat
+    target["points"] = points
+    target["requiredSections"] = [str(item).strip() for item in payload.get("requiredSections") or [] if str(item).strip()]
+    target["requiredTerms"] = [str(item).strip() for item in payload.get("requiredTerms") or [] if str(item).strip()]
+    target["forbiddenTerms"] = [str(item).strip() for item in payload.get("forbiddenTerms") or [] if str(item).strip()]
+    target["appliesToTypes"] = [str(item).strip() for item in payload.get("appliesToTypes") or [] if str(item).strip()]
+    scan_all(workspace, record=False)
+    log_history(workspace, "编辑知识", f"{kb_id} {title}")
+    return workspace
+
+
+def delete_kb(workspace: dict[str, Any], kb_id: str) -> dict[str, Any]:
+    target = _kb_by_id(workspace, kb_id)
+    if not target:
+        raise StoreError("知识条目不存在", 404)
+    workspace["kb"] = [item for item in workspace.get("kb") or [] if item.get("id") != kb_id]
+    for doc in workspace.get("docs") or []:
+        doc["kb"] = [item for item in doc.get("kb") or [] if item != kb_id]
+    scan_all(workspace, record=False)
+    log_history(workspace, "删除知识", f"{kb_id} {target.get('title')}")
+    return workspace
+
+
 def next_id(prefix: str, items: list[dict[str, Any]]) -> str:
     numbers = []
     for item in items:

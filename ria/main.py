@@ -438,4 +438,34 @@ async def api_dockb_add_kb(request: Request) -> JSONResponse:
         return _from_store(exc)
 
 
+@app.post("/projects/doc-kb-manager/api/dockb/kb/update")
+async def api_dockb_update_kb(request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        _refuse_archived_write(request)
+        persist = _persist_enabled("doc-kb-manager")
+        workspace = dockb.load_workspace(persist)
+        dockb.update_kb(workspace, body)
+        return _ok(dockb.save_workspace(workspace, persist))
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.post("/projects/doc-kb-manager/api/dockb/kb/delete")
+async def api_dockb_delete_kb(request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        _refuse_archived_write(request)
+        persist = _persist_enabled("doc-kb-manager")
+        workspace = dockb.load_workspace(persist)
+        dockb.delete_kb(workspace, str(body.get("id") or "").strip())
+        return _ok(dockb.save_workspace(workspace, persist))
+    except StoreError as exc:
+        return _from_store(exc)
+
+
 app.mount("/projects", StaticFiles(directory=str(ROOT / "projects")), name="projects")

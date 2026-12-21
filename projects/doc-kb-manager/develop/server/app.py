@@ -139,7 +139,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         try:
-            payload = self._read_json() if path.endswith(("/adopt", "/docs", "/kb")) else {}
+            payload = self._read_json() if path.endswith(("/adopt", "/docs", "/kb", "/kb/update", "/kb/delete")) else {}
         except json.JSONDecodeError:
             self._json({"code": 422, "message": "请求参数不正确"}, 422)
             return
@@ -209,6 +209,40 @@ class Handler(BaseHTTPRequestHandler):
                     "appliesToTypes": [],
                 }
             )
+            scan_all(workspace)
+            self._json({"code": 0, "message": "ok", "data": load_workspace()})
+            return
+        if path.endswith("/api/dockb/kb/update"):
+            kb_id = str(payload.get("id") or "").strip()
+            target = next((item for item in workspace.get("kb") or [] if item.get("id") == kb_id), None)
+            if not target:
+                self._json({"code": 404, "message": "知识条目不存在"}, 404)
+                return
+            title = str(payload.get("title") or "").strip()
+            if not title:
+                self._json({"code": 422, "message": "请输入知识标题"}, 422)
+                return
+            target["title"] = title
+            target["cat"] = str(payload.get("cat") or "").strip() or target.get("cat")
+            target["points"] = str(payload.get("points") or "").strip()
+            target["requiredSections"] = payload.get("requiredSections") if isinstance(payload.get("requiredSections"), list) else []
+            target["requiredTerms"] = payload.get("requiredTerms") if isinstance(payload.get("requiredTerms"), list) else []
+            target["forbiddenTerms"] = payload.get("forbiddenTerms") if isinstance(payload.get("forbiddenTerms"), list) else []
+            target["appliesToTypes"] = payload.get("appliesToTypes") if isinstance(payload.get("appliesToTypes"), list) else []
+            workspace.setdefault("history", []).insert(0, {"at": TODAY, "action": "编辑知识", "detail": f"{kb_id} {title}"})
+            scan_all(workspace)
+            self._json({"code": 0, "message": "ok", "data": load_workspace()})
+            return
+        if path.endswith("/api/dockb/kb/delete"):
+            kb_id = str(payload.get("id") or "").strip()
+            target = next((item for item in workspace.get("kb") or [] if item.get("id") == kb_id), None)
+            if not target:
+                self._json({"code": 404, "message": "知识条目不存在"}, 404)
+                return
+            workspace["kb"] = [item for item in workspace.get("kb") or [] if item.get("id") != kb_id]
+            for doc in workspace.get("docs") or []:
+                doc["kb"] = [item for item in doc.get("kb") or [] if item != kb_id]
+            workspace.setdefault("history", []).insert(0, {"at": TODAY, "action": "删除知识", "detail": f"{kb_id} {target.get('title')}"})
             scan_all(workspace)
             self._json({"code": 0, "message": "ok", "data": load_workspace()})
             return

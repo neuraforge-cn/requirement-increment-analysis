@@ -36,6 +36,7 @@ INCLUDE = [
     ".gitignore",
     "data",
     "projects",
+    "scripts",
 ]
 SKIP_PARTS = {".git", ".venv", "__pycache__", "assets"}
 SKIP_SUFFIX = {".zip", ".png", ".pyc", ".env"}

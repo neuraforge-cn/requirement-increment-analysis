@@ -21,6 +21,14 @@ def bootstrap() -> dict[str, Any]:
     requirements_doc = read_json("data/requirements.json")
     manual_doc = read_json("data/manual_increments.json")
     cache_doc = read_json("data/cache_meta.json")
+    try:
+        dev_records_doc = read_json("data/dev_records.json")
+    except StoreError:
+        dev_records_doc = {"records": []}
+    try:
+        dev_bugs_doc = read_json("data/dev_bugs.json")
+    except StoreError:
+        dev_bugs_doc = {"bugs": []}
     seed_records = records_doc.get("records") or []
     manual_records = manual_doc.get("records") or []
     return {
@@ -32,6 +40,8 @@ def bootstrap() -> dict[str, Any]:
         "manual": manual_doc,
         "cache": cache_doc,
         "techCatalog": tech_catalog(),
+        "devRecords": dev_records_doc.get("records") or [],
+        "devBugs": dev_bugs_doc.get("bugs") or [],
         "nextId": next_increment_id(seed_records, manual_records),
     }
 

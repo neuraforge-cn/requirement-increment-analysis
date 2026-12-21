@@ -22,9 +22,11 @@ READABLE_JSON = {
     "manual_increments.json",
     "cache_meta.json",
     "tech_catalog.json",
+    "dev_records.json",
+    "dev_bugs.json",
 }
 WRITABLE_JSON = {"manual_increments.json"}
-INTERNAL_WRITABLE_JSON = {"projects.json"}
+INTERNAL_WRITABLE_JSON = {"projects.json", "dev_records.json", "dev_bugs.json"}
 
 _WRITE_LOCK = threading.RLock()
 

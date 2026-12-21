@@ -119,11 +119,32 @@ http.createServer(async (req, res) => {
       send(res, 200, { code: 0, message: "ok", data: scanAll(workspace) }, "application/json; charset=utf-8");
       return;
     }
+    if (req.method === "POST" && url.endsWith("/api/dockb/kb/update")) {
+      const payload = await readBody(req);
+      const target = (workspace.kb || []).find(item => item.id === payload.id);
+      if (!target) { send(res, 404, { code: 404, message: "知识条目不存在" }, "application/json; charset=utf-8"); return; }
+      const title = String(payload.title || "").trim();
+      if (!title) { send(res, 422, { code: 422, message: "请输入知识标题" }, "application/json; charset=utf-8"); return; }
+      Object.assign(target, { title, cat: String(payload.cat || "").trim() || target.cat, points: String(payload.points || "").trim(), requiredSections: Array.isArray(payload.requiredSections) ? payload.requiredSections : [], requiredTerms: Array.isArray(payload.requiredTerms) ? payload.requiredTerms : [], forbiddenTerms: Array.isArray(payload.forbiddenTerms) ? payload.forbiddenTerms : [], appliesToTypes: Array.isArray(payload.appliesToTypes) ? payload.appliesToTypes : [] });
+      workspace.history = [{ at: today, action: "编辑知识", detail: payload.id + " " + title }, ...(workspace.history || [])];
+      send(res, 200, { code: 0, message: "ok", data: scanAll(workspace) }, "application/json; charset=utf-8");
+      return;
+    }
+    if (req.method === "POST" && url.endsWith("/api/dockb/kb/delete")) {
+      const payload = await readBody(req);
+      const target = (workspace.kb || []).find(item => item.id === payload.id);
+      if (!target) { send(res, 404, { code: 404, message: "知识条目不存在" }, "application/json; charset=utf-8"); return; }
+      workspace.kb = (workspace.kb || []).filter(item => item.id !== payload.id);
+      (workspace.docs || []).forEach(doc => { doc.kb = (doc.kb || []).filter(id => id !== payload.id); });
+      workspace.history = [{ at: today, action: "删除知识", detail: payload.id + " " + target.title }, ...(workspace.history || [])];
+      send(res, 200, { code: 0, message: "ok", data: scanAll(workspace) }, "application/json; charset=utf-8");
+      return;
+    }
     if (req.method === "POST" && url.endsWith("/api/dockb/kb")) {
       const payload = await readBody(req);
       const title = String(payload.title || "").trim();
       if (!title) { send(res, 422, { code: 422, message: "请输入知识标题" }, "application/json; charset=utf-8"); return; }
-      workspace.kb = [...(workspace.kb || []), { id: nextId("KB", workspace.kb), cat: String(payload.cat || "").trim() || "协同规范", title, points: String(payload.points || "").trim(), requiredSections: [], requiredTerms: [], forbiddenTerms: [], canonical: {}, appliesToTypes: [] }];
+      workspace.kb = [...(workspace.kb || []), { id: nextId("KB", workspace.kb), cat: String(payload.cat || "").trim() || "协同规范", title, points: String(payload.points || "").trim(), requiredSections: Array.isArray(payload.requiredSections) ? payload.requiredSections : [], requiredTerms: Array.isArray(payload.requiredTerms) ? payload.requiredTerms : [], forbiddenTerms: Array.isArray(payload.forbiddenTerms) ? payload.forbiddenTerms : [], canonical: {}, appliesToTypes: Array.isArray(payload.appliesToTypes) ? payload.appliesToTypes : [] }];
       send(res, 200, { code: 0, message: "ok", data: scanAll(workspace) }, "application/json; charset=utf-8");
       return;
     }

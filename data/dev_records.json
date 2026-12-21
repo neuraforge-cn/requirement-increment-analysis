@@ -1,0 +1,107 @@
+{
+  "repo": "neuraforge-cn/requirement-increment-analysis",
+  "branch": "app",
+  "records": [
+    {
+      "id": "DEV-001",
+      "projectKey": "doc-kb-manager",
+      "projectName": "研发文档与知识库优化平台",
+      "startedAt": "2026-12-21 09:33:44",
+      "finishedAt": "2026-12-21 09:33:44",
+      "createdAt": "2026-12-21",
+      "trigger": "script",
+      "dryRun": false,
+      "strategy": {
+        "dailyRounds": 0,
+        "mode": "manual",
+        "updatedAt": ""
+      },
+      "scan": {
+        "requirementCount": 2,
+        "unimplementedCount": 0,
+        "missingIds": [],
+        "missingViews": [],
+        "bugs": [],
+        "requirements": [
+          {
+            "id": "INC-002",
+            "rawReq": "请开一个新的项目，用来管理研发文档和基于知识库自动优化更新。",
+            "status": "completed",
+            "implemented": true,
+            "missingFeatures": []
+          },
+          {
+            "id": "INC-003",
+            "rawReq": "请检查研发文档与知识库优化平台的原型设计并优化二轮",
+            "status": "completed",
+            "implemented": true,
+            "missingFeatures": []
+          }
+        ]
+      },
+      "actions": [
+        {
+          "kind": "requirement",
+          "title": "按原型补齐文档知识研发应用",
+          "status": "implemented",
+          "detail": "补齐筛选、详情、知识编辑删除、表单校验与关联维护，并接通服务端接口",
+          "files": [
+            "projects/doc-kb-manager/develop/index.html",
+            "projects/doc-kb-manager/develop/server/app.py"
+          ]
+        }
+      ],
+      "result": "completed",
+      "summary": "研发文档与知识库优化平台 已完成 1 项应用开发，复查后缺口已关闭。"
+    },
+    {
+      "id": "DEV-002",
+      "projectKey": "doc-kb-manager",
+      "projectName": "研发文档与知识库优化平台",
+      "startedAt": "2026-12-21 09:33:53",
+      "finishedAt": "2026-12-21 09:33:53",
+      "createdAt": "2026-12-21",
+      "trigger": "script",
+      "dryRun": true,
+      "strategy": {
+        "dailyRounds": 0,
+        "mode": "manual",
+        "updatedAt": ""
+      },
+      "scan": {
+        "requirementCount": 2,
+        "unimplementedCount": 0,
+        "missingIds": [],
+        "missingViews": [],
+        "bugs": [],
+        "requirements": [
+          {
+            "id": "INC-002",
+            "rawReq": "请开一个新的项目，用来管理研发文档和基于知识库自动优化更新。",
+            "status": "completed",
+            "implemented": true,
+            "missingFeatures": []
+          },
+          {
+            "id": "INC-003",
+            "rawReq": "请检查研发文档与知识库优化平台的原型设计并优化二轮",
+            "status": "completed",
+            "implemented": true,
+            "missingFeatures": []
+          }
+        ]
+      },
+      "actions": [
+        {
+          "kind": "scan",
+          "title": "仅扫描未改代码",
+          "status": "skipped",
+          "detail": "dry-run 只分析需求、原型与研发实现情况",
+          "files": []
+        }
+      ],
+      "result": "scanned",
+      "summary": "研发文档与知识库优化平台 已完成扫描：未实现能力 0 项，缺陷 0 项。"
+    }
+  ]
+}

@@ -27,6 +27,7 @@
 - **启动研发**：项目状态分为原型阶段、启动研发、已交付；默认按静态站点启动。启动时弹窗确认每天研发修改几轮：0 轮为人工模式，1-100 轮为自动模式。启动后不能关闭研发，也不再显示启动按钮。原型放在 `projects/<key>/prototype/`，启动后把可运行研发代码生成到 `projects/<key>/develop/`，并立即调用 MCP 发版一次，避免后续整包发布覆盖掉线上新生成的研发文件。启动后可改研发策略，也可做版本结项。启动只生成初始研发代码，后续需求仍先改原型。
 - **技术选型**：全部默认静态站点，并以标签展示架构与前端。原型阶段可点「技术选型」改为 BS 架构，再选择 Python / Node.js / Go。启动研发后锁定选型，不再显示修改按钮。静态站点不需要选择服务端技术栈。前端仅允许原生 HTML/JS，禁止使用需要 node_modules 依赖的语言或框架。
 - **版本结项**：把当前 `projects/<key>/develop/` 复制到 `projects/<key>/releases/V1/` 起累加归档。归档版本研发代码不允许变更，原研发目录仍可继续迭代。结项成功后立即调用 MCP 发版，把归档文件提交到当前分支。
+- **研发轮次脚本**：执行 `python scripts/run_dev_round.py` 会扫描状态为启动研发的项目，对照需求与原型检查研发应用落地情况，对未实现需求或未解决缺陷改 `projects/<key>/develop/`，并把过程写入 `data/dev_records.json`。管理台已启动项目可点「研发记录」查看。
 - **三段式记录**：原始需求（原文）→ 改造前基线快照 → 改造后全面理解。
 - **项目绑定**：需求必须明确提示归属项目后才能登记到该项目；未明确归属的，视为项目管理平台自身需求，不做登记。
 - **统计分析**：增量类型、状态、各项目记录数分布，以及待处理 / P0 风险条目汇总。
@@ -56,7 +57,11 @@ requirement-increment-analysis/
 │   ├── manual_increments.json       # 手动登记增量文件（表单登记条目）
 │   ├── requirements.json            # 全量需求清单（需求 + 类型 + 完成状态 + 来源）
 │   ├── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
-│   └── tech_catalog.json            # 技术选型目录
+│   ├── tech_catalog.json            # 技术选型目录
+│   ├── dev_records.json             # 研发轮次过程记录
+│   └── dev_bugs.json                # 研发扫描发现的缺陷
+├── scripts/
+│   └── run_dev_round.py             # 扫描启动研发项目并开发未落地需求
 ├── projects/
 │   ├── logo-generator/
 │   │   ├── prototype/index.html     # Logo 自动生成软件原型
