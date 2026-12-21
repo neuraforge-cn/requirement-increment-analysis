@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -10,6 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 
 from ria.apps import dockb, logo
+from ria.dev_poll import poll_snapshot, start_dev_poller, stop_dev_poller
 from ria.develop import (
     close_version,
     read_app_html,
@@ -26,7 +28,17 @@ from ria.store import ROOT, StoreError, prototype_file, read_json
 
 INDEX_FILE = ROOT / "index.html"
 
-app = FastAPI(title="requirement-increment-analysis", docs_url=None, redoc_url=None)
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    start_dev_poller()
+    try:
+        yield
+    finally:
+        stop_dev_poller()
+
+
+app = FastAPI(title="requirement-increment-analysis", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 
 def _error(message: str = "请求参数不正确", status_code: int = 422) -> JSONResponse:
@@ -51,7 +63,17 @@ async def _json_body(request: Request) -> dict[str, Any] | JSONResponse:
 
 @app.get("/health")
 def health() -> dict[str, Any]:
-    return {"status": "ok", "publishReady": publish_ready()}
+    snapshot = poll_snapshot()
+    return {
+        "status": "ok",
+        "publishReady": publish_ready(),
+        "devPoller": {"running": snapshot.get("running"), "intervalSeconds": snapshot.get("intervalSeconds")},
+    }
+
+
+@app.get("/api/dev-poll")
+def api_dev_poll() -> dict[str, Any]:
+    return poll_snapshot()
 
 
 @app.get("/api/bootstrap")

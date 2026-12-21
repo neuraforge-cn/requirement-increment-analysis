@@ -56,7 +56,7 @@ requirement-increment-analysis/
 │   ├── dev_records.json             # 研发轮次过程记录
 │   └── dev_bugs.json                # 研发扫描缺陷
 ├── scripts/
-│   └── run_dev_round.py             # 扫描启动研发项目并开发未落地需求
+│   └── run_dev_round.py             # 扫描启动研发项目并开发未落地需求；--poll 按策略轮询
 └── projects/
     ├── <project-key>/prototype/index.html # 各项目独立原型页
     ├── <project-key>/develop/             # 启动研发后生成的研发代码
@@ -78,7 +78,7 @@ requirement-increment-analysis/
 | `techSelection` | 技术选型：`architecture`（`static` / `bs`）/ `frontend`（仅 `native-js`）/ `serverStack`（BS 时为 `python` / `nodejs` / `go`）/ `note` / `selectedAt`；缺省或未写入时按静态站点处理。启动研发后锁定，不能再改 |
 | `app` | 启动研发后生成的应用路径，形如 `projects/<key>/develop/index.html` |
 | `startedAt` | 启动研发日期 `YYYY-MM-DD` |
-| `devStrategy` | 研发策略：`dailyRounds`（0-100）、`mode`（`0` 为 `manual`，`1-100` 为 `auto`）、`updatedAt`。已启动但缺省时按人工模式 0 轮处理 |
+| `devStrategy` | 研发策略：`dailyRounds`（0-100）、`mode`（`0` 为 `manual`，`1-100` 为 `auto`）、`updatedAt`。已启动但缺省时按人工模式 0 轮处理。服务按该轮次轮询启动研发；`dailyRounds=0` 时忽略跳过 |
 | `releases` | 版本结项归档列表，每项含 `version`（`V1` 起累加）、`path`、`archivedAt` |
 | `desc` | 一句话简介 |
 | `prototype` | 原型相对路径，形如 `projects/<key>/prototype/index.html` |
@@ -178,7 +178,7 @@ requirement-increment-analysis/
 - **已有项目**：改造对应原型页与需求描述。
 - **指定项目需求默认只改原型**：需求明确归属某个业务项目时，无论该项目仍是原型阶段，还是已经启动研发，都只改 `projects/<key>/prototype/` 与对应需求说明。不得因为项目状态是 `developing` / `delivered`，就把需求落到 `projects/<key>/develop/` 或 `projects/<key>/releases/`。
 - **明确要求研发才开发**：只有用户明确要求对该项目进行研发时，才基于已确认需求和当前原型改造 `projects/<key>/develop/`。研发时以原型为界面与交互依据，以需求原文为范围依据；归档版本仍只读，不得改 `releases/`。
-- **启动研发不等于后续需求自动开发**：点击「启动研发」只生成当时的初始研发代码。之后新来的指定项目需求仍先改原型，等用户明确要求研发后再同步到研发代码。每天研发修改轮次只记录策略，不能据此把需求自动写进研发目录。
+- **启动研发不等于后续需求自动开发**：点击「启动研发」只生成当时的初始研发代码。之后新来的指定项目需求仍先改原型，等用户明确要求研发后再同步到研发代码。自动模式会按研发策略轮询启动研发轮次，对照当前原型与已登记需求补齐研发应用；轮次为 0 时忽略跳过。
 - 遵循第 7 节代码约束。
 
 ### 步骤 5 · 回填改造后全面理解
@@ -301,8 +301,9 @@ requirement-increment-analysis/
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
 - **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`（请求体必须带 `dailyRounds`），修改研发策略走 `POST /api/projects/<key>/dev-strategy`，版本结项走 `POST /api/projects/<key>/close-version`。前端不持有 token。
 - **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确要求研发时，才基于需求和原型改造研发代码。
-- **研发轮次脚本**：用户明确要求研发，或要求执行研发脚本时，运行 `python scripts/run_dev_round.py`。脚本只处理 `status=developing` 的项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。
-- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时弹窗确认每天研发修改几轮：0 轮为人工模式，1-100 轮为自动模式。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确要求研发。
+- **研发轮次脚本**：用户明确要求研发，或要求执行研发脚本时，运行 `python scripts/run_dev_round.py`。脚本只处理 `status=developing` 的项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 按研发策略轮询启动，`dailyRounds=0` 的项目跳过。
+- **研发策略轮询**：Python 服务启动后由 `ria/dev_poll.py` 轮询已启动项目。`dailyRounds` 为 1-100 时，按当天已执行轮次和间隔自动启动研发；为 0 时忽略跳过，不改研发代码。自动轮次写入研发记录，`trigger` 为 `poll`。
+- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时弹窗确认每天研发修改几轮：0 轮为人工模式，1-100 轮为自动模式。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确要求研发，或该项目策略为自动模式并由轮询启动研发轮次。
 - **版本结项**：把当前 `develop/` 复制到 `projects/<key>/releases/Vn/`，版本号从 `V1` 累加。归档目录只读，写入接口必须拒绝；原 `develop/` 仍可继续迭代。已启动但尚未写入策略的项目，按人工模式 0 轮展示，不得因此重写或覆盖现有研发文件。结项成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，发布包必须包含本次 `projects/<key>/releases/Vn/` 全部归档文件，并把它们提交到当前分支。发版会重启当前进程，因此不能阻塞版本结项接口。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。启动研发和版本结项后的自动发版同样只走 MCP，不 `git push`。

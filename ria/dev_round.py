@@ -317,7 +317,12 @@ def _upsert_bugs(project_key: str, analysis: dict[str, Any], resolved: bool) -> 
     return [item for item in bugs if item.get("projectKey") == project_key]
 
 
-def run_dev_round(project_key: str = "", dry_run: bool = False) -> dict[str, Any]:
+def run_dev_round(
+    project_key: str = "",
+    dry_run: bool = False,
+    trigger: str = "script",
+    respect_strategy: bool = False,
+) -> dict[str, Any]:
     started = _now()
     developing = [
         item
@@ -326,6 +331,7 @@ def run_dev_round(project_key: str = "", dry_run: bool = False) -> dict[str, Any
         and (not project_key or item.get("key") == project_key)
     ]
     rounds = []
+    skipped = []
     with write_lock():
         records_doc = _read_optional_json(
             "data/dev_records.json",
@@ -333,8 +339,18 @@ def run_dev_round(project_key: str = "", dry_run: bool = False) -> dict[str, Any
         )
         records = [item for item in records_doc.get("records") or [] if isinstance(item, dict)]
         for project in developing:
-            analysis = analyze_project(project)
             strategy = normalize_dev_strategy(project.get("devStrategy"), str(project.get("status") or ""))
+            if respect_strategy and int(strategy.get("dailyRounds") or 0) <= 0:
+                skipped.append(
+                    {
+                        "projectKey": project.get("key"),
+                        "projectName": project.get("name"),
+                        "reason": "dailyRounds=0",
+                        "strategy": strategy,
+                    }
+                )
+                continue
+            analysis = analyze_project(project)
             actions: list[dict[str, Any]] = []
             if dry_run:
                 actions.append(
@@ -375,7 +391,7 @@ def run_dev_round(project_key: str = "", dry_run: bool = False) -> dict[str, Any
                 "startedAt": started,
                 "finishedAt": _now(),
                 "createdAt": _today(),
-                "trigger": "script",
+                "trigger": trigger or "script",
                 "dryRun": dry_run,
                 "strategy": strategy,
                 "scan": {
@@ -399,6 +415,7 @@ def run_dev_round(project_key: str = "", dry_run: bool = False) -> dict[str, Any
         "finishedAt": _now(),
         "projectCount": len(developing),
         "projects": [item.get("key") for item in developing],
+        "skipped": skipped,
         "rounds": rounds,
     }
 

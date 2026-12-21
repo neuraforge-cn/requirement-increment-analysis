@@ -6,6 +6,7 @@ import re
 from datetime import date
 from typing import Any
 
+from ria.dev_poll import poll_snapshot
 from ria.develop import list_projects, tech_catalog
 from ria.store import StoreError, read_json, write_json, write_lock
 
@@ -42,6 +43,7 @@ def bootstrap() -> dict[str, Any]:
         "techCatalog": tech_catalog(),
         "devRecords": dev_records_doc.get("records") or [],
         "devBugs": dev_bugs_doc.get("bugs") or [],
+        "devPoll": poll_snapshot(),
         "nextId": next_increment_id(seed_records, manual_records),
     }
 
