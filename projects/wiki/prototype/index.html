@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>团队 Wiki 知识库 · 原型</title>
+<style>
+  :root{
+    --bg:#0f1620; --panel:#17212e; --panel-2:#1e2a3a; --line:#2c3a4d;
+    --text:#e6edf3; --muted:#9db1c5; --accent:#2dd4bf; --accent-2:#38bdf8;
+    --warn:#f59e0b; --danger:#ef4444; --ok:#34d399; --chip:#223044; --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:14px}
+  a{color:var(--accent-2);text-decoration:none}
+  .wrap{max-width:1440px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);padding:22px 0 16px;background:linear-gradient(135deg,#142234 0%,#0f1620 60%)}
+  .top-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .kicker{color:var(--accent);font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:24px}
+  .subtitle{color:var(--muted);margin-top:6px;max-width:820px}
+  .back{font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:16px 0}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .stat .num{font-size:24px;font-weight:700}
+  .stat .lbl{color:var(--muted);font-size:12px;margin-top:4px}
+  .layout{display:grid;grid-template-columns:260px 1fr 280px;gap:14px;min-height:640px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .panel h3{font-size:14px;margin-bottom:10px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .field label{font-size:12px;color:var(--muted)}
+  .field input,.field select,.field textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:13px}
+  .field textarea{resize:vertical;min-height:80px}
+  .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px}
+  .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .search{width:100%}
+  .cat-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;cursor:pointer;color:var(--muted)}
+  .cat-item.active,.cat-item:hover{background:var(--panel-2);color:var(--text)}
+  .cat-item .cnt{font-size:12px;color:var(--muted)}
+  .doc-list{display:flex;flex-direction:column;gap:10px}
+  .doc-item{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+  .doc-item.active,.doc-item:hover{border-color:var(--accent)}
+  .doc-item .t{font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center}
+  .doc-item .s{color:var(--muted);font-size:12px;margin-top:4px}
+  .doc-item .meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+  .badge{display:inline-flex;align-items:center;font-size:11px;padding:1px 8px;border-radius:8px;background:var(--chip);color:var(--muted)}
+  .badge.tag{color:var(--accent-2)}
+  .badge.pin{color:var(--warn)}
+  .badge.fav{color:var(--ok)}
+  .reader h2{font-size:18px;margin:18px 0 8px}
+  .reader p{margin:8px 0;color:var(--text)}
+  .reader ul{margin:8px 0 8px 20px}
+  .reader ul li{margin:4px 0}
+  .doc-meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:8px 0 16px}
+  .outline{display:flex;flex-direction:column;gap:6px}
+  .outline a{color:var(--muted);font-size:13px;padding:4px 8px;border-radius:8px}
+  .outline a:hover{background:var(--panel-2);color:var(--text)}
+  .history{display:flex;flex-direction:column;gap:10px}
+  .history-item{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel-2)}
+  .history-item .v{font-weight:600;font-size:13px}
+  .history-item .m{color:var(--muted);font-size:12px;margin-top:2px}
+  .comment{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;background:var(--panel-2)}
+  .comment .who{font-size:12px;color:var(--muted)}
+  .comment .txt{margin-top:4px}
+  .empty{color:var(--muted);text-align:center;padding:24px 0}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .modal-mask.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:560px;width:100%;max-height:84vh;overflow:auto}
+  .modal h3{font-size:16px;margin-bottom:14px}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0}
+  .tab-btn{background:none;border:0;color:var(--muted);padding:10px 14px;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .view{display:none}
+  .view.active{display:block}
+  @media(max-width:1000px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <div>
+        <div class="kicker">业务项目原型 · wiki</div>
+        <h1>团队 Wiki 知识库 · 原型</h1>
+        <p class="subtitle">沉淀团队文档与经验，按目录分类组织，支持检索、标签筛选、版本历史、评论讨论与收藏。本原型为前端静态内存演示，不接后端存储与账号权限。</p>
+      </div>
+      <a class="back" href="/">← 返回需求增量管理台</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="stats" id="stats"></div>
+
+  <div class="layout">
+    <!-- 左：分类 + 检索 -->
+    <aside class="panel">
+      <div class="field">
+        <input id="search" class="search" placeholder="搜索标题 / 摘要 / 标签" autocomplete="off">
+      </div>
+      <h3>目录分类</h3>
+      <div id="cat-list"></div>
+    </aside>
+
+    <!-- 中：文档列表 / 阅读 -->
+    <section>
+      <div class="tabs">
+        <button class="tab-btn active" data-view="list">文档库</button>
+        <button class="tab-btn" data-view="history">版本历史</button>
+      </div>
+
+      <div class="view active" id="view-list">
+        <div class="doc-list" id="doc-list"></div>
+        <div id="reader-panel" style="display:none"></div>
+      </div>
+
+      <div class="view" id="view-history">
+        <div class="history" id="history-list"></div>
+      </div>
+    </section>
+
+    <!-- 右：大纲 / 元信息 -->
+    <aside class="panel" id="side-panel">
+      <div id="reader-side"></div>
+    </aside>
+  </div>
+</main>
+
+<!-- 新增 / 编辑文档弹窗 -->
+<div class="modal-mask" id="mask">
+  <div class="modal">
+    <h3 id="modal-title">新增文档</h3>
+    <div class="field">
+      <label>标题</label>
+      <input id="f-title">
+    </div>
+    <div class="field">
+      <label>分类</label>
+      <select id="f-category"></select>
+    </div>
+    <div class="field">
+      <label>标签（逗号分隔）</label>
+      <input id="f-tags" placeholder="如：规范, Git">
+    </div>
+    <div class="field">
+      <label>摘要</label>
+      <input id="f-summary">
+    </div>
+    <div class="field">
+      <label>正文（每行一段，小标题以 ## 开头）</label>
+      <textarea id="f-body"></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="modal-cancel">取消</button>
+      <button class="btn" id="modal-save">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ==================== 种子数据 ==================== */
+const CATEGORIES = [
+  { id:"guide",  name:"入门指南" },
+  { id:"spec",   name:"研发规范" },
+  { id:"product",name:"产品文档" },
+  { id:"ops",    name:"运维手册" },
+  { id:"faq",    name:"常见问题" }
+];
+
+let DOCS = [
+  {
+    id:"wiki-01", title:"平台快速入门", category:"guide", tags:["入门","导航"],
+    author:"林岚", version:"v1.3", updatedAt:"2026-12-21", pinned:true, views:328, likes:42,
+    summary:"面向新成员介绍平台的整体结构、常用入口与阅读路径。",
+    body:[
+      { type:"h2", text:"适用对象" },
+      { type:"p",  text:"刚加入项目、需要快速了解平台内容与分工的新成员，以及需要查阅既有文档的协作者。" },
+      { type:"h2", text:"阅读路径" },
+      { type:"ul", items:["先看本分类下的流程说明，了解需求如何流转；","再到对应产品文档查看原型与功能要点；","遇到部署、联调问题时检索运维手册与 FAQ。"] },
+      { type:"p",  text:"文档可按分类目录浏览，也可在搜索框按标题、摘要或标签定位。" }
+    ],
+    history:[
+      { version:"v1.3", at:"2026-12-21", author:"林岚", summary:"补充阅读路径与标签检索说明" },
+      { version:"v1.2", at:"2026-12-18", author:"林岚", summary:"调整适用对象描述" },
+      { version:"v1.0", at:"2026-12-15", author:"赵启", summary:"初版入库" }
+    ],
+    comments:[
+      { author:"陈默", at:"2026-12-20", text:"建议补一张各入口的导航示意图。" }
+    ]
+  },
+  {
+    id:"wiki-02", title:"代码规范与提交约定", category:"spec", tags:["规范","Git"],
+    author:"陈默", version:"v2.1", updatedAt:"2026-12-20", pinned:false, views:256, likes:38,
+    summary:"统一分支命名、提交信息与代码风格，降低协作冲突。",
+    body:[
+      { type:"h2", text:"分支约定" },
+      { type:"ul", items:["功能分支按需求条目命名；","集成分支保持可发布状态；","合并前需完成自检与评审。"] },
+      { type:"h2", text:"提交信息" },
+      { type:"p",  text:"提交信息以动作开头，简述本次变更；禁止把凭证、密钥写入仓库或提交记录。" },
+      { type:"h2", text:"代码风格" },
+      { type:"p",  text:"页面保持单文件内联样式与脚本；不引入需要构建安装的前端依赖。" }
+    ],
+    history:[
+      { version:"v2.1", at:"2026-12-20", author:"陈默", summary:"补充前端依赖约束" },
+      { version:"v2.0", at:"2026-12-16", author:"陈默", summary:"重构分支约定" }
+    ],
+    comments:[
+      { author:"林岚", at:"2026-12-19", text:"提交信息示例可以再补几条。" }
+    ]
+  },
+  {
+    id:"wiki-03", title:"需求管理流程说明", category:"product", tags:["流程","需求"],
+    author:"林岚", version:"v1.0", updatedAt:"2026-12-19", pinned:false, views:198, likes:26,
+    summary:"说明需求从原始描述、基线快照到原型改造与回填理解的闭环。",
+    body:[
+      { type:"h2", text:"流程闭环" },
+      { type:"ul", items:["逐字保留原始需求；","记录改造前基线快照；","基于最新原型与需求完成改造；","回填改造后的全面理解与影响面。"] },
+      { type:"p",  text:"指定项目的需求默认只改原型；只有明确要求研发时才落到研发代码。" }
+    ],
+    history:[
+      { version:"v1.0", at:"2026-12-19", author:"林岚", summary:"初版入库" }
+    ],
+    comments:[]
+  },
+  {
+    id:"wiki-04", title:"部署与回滚操作手册", category:"ops", tags:["运维","部署"],
+    author:"赵启", version:"v1.2", updatedAt:"2026-12-18", pinned:false, views:174, likes:21,
+    summary:"记录打包发布步骤、版本归档与回滚要点。",
+    body:[
+      { type:"h2", text:"发布步骤" },
+      { type:"ul", items:["打包工程并排除临时素材与依赖目录；","通过发布服务覆盖上线；","复核入口、数据文件与原型页可访问。"] },
+      { type:"h2", text:"回滚要点" },
+      { type:"p",  text:"版本结项归档后只读；回滚时优先回到上一归档版本，并核对配置项与数据状态。" }
+    ],
+    history:[
+      { version:"v1.2", at:"2026-12-18", author:"赵启", summary:"补充归档版本回滚说明" },
+      { version:"v1.1", at:"2026-12-12", author:"赵启", summary:"细化发布复核项" }
+    ],
+    comments:[]
+  },
+  {
+    id:"wiki-05", title:"接口联调常见问题", category:"faq", tags:["FAQ","联调"],
+    author:"陈默", version:"v1.1", updatedAt:"2026-12-17", pinned:false, views:142, likes:17,
+    summary:"汇总联调阶段高频问题与排查思路。",
+    body:[
+      { type:"h2", text:"高频问题" },
+      { type:"ul", items:["接口地址与前缀不一致；","请求体字段缺失或类型不符；","跨域与鉴权头未正确携带。"] },
+      { type:"p",  text:"联调前先核对接口契约，再按字段逐项验证返回与错误码。" }
+    ],
+    history:[
+      { version:"v1.1", at:"2026-12-17", author:"陈默", summary:"补充鉴权排查项" }
+    ],
+    comments:[
+      { author:"赵启", at:"2026-12-16", text:"可以补一组错误码对照。" }
+    ]
+  },
+  {
+    id:"wiki-06", title:"原型设计评审要点", category:"product", tags:["原型","评审"],
+    author:"赵启", version:"v0.9", updatedAt:"2026-12-16", pinned:false, views:121, likes:14,
+    summary:"评审原型时关注信息架构、交互闭环与边界说明。",
+    body:[
+      { type:"h2", text:"评审清单" },
+      { type:"ul", items:["信息架构是否清晰、目录是否可达；","主要交互是否形成闭环；","边界与后续扩展是否写明；","空状态与异常提示是否完备。"] }
+    ],
+    history:[
+      { version:"v0.9", at:"2026-12-16", author:"赵启", summary:"草稿入库" }
+    ],
+    comments:[]
+  }
+];
+
+let activeCat = "";
+let activeId = null;
+let activeView = "list";
+let editingId = null;
+const FAV_KEY = "wiki-fav";
+function loadFav(){ try{ return JSON.parse(localStorage.getItem(FAV_KEY))||[]; }catch(e){ return []; } }
+function saveFav(a){ localStorage.setItem(FAV_KEY, JSON.stringify(a)); }
+let favs = loadFav();
+
+/* ==================== 工具 ==================== */
+function $(id){ return document.getElementById(id); }
+function escapeHtml(s){ return String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function catName(id){ return (CATEGORIES.find(c=>c.id===id)||{}).name||id; }
+function byId(id){ return DOCS.find(d=>d.id===id); }
+function isFav(id){ return favs.includes(id); }
+function toggleFav(id){
+  favs = isFav(id) ? favs.filter(x=>x!==id) : [...favs, id];
+  saveFav(favs); render();
+}
+
+/* ==================== 统计 ==================== */
+function renderStats(){
+  const cats = new Set(DOCS.map(d=>d.category));
+  const tags = new Set(DOCS.flatMap(d=>d.tags));
+  const week = DOCS.filter(d=>d.updatedAt >= "2026-12-15").length;
+  $("stats").innerHTML = [
+    ["文档", DOCS.length], ["分类", cats.size], ["标签", tags.size],
+    ["本周更新", week], ["收藏", favs.length]
+  ].map(([l,n])=>`<div class="stat"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join("");
+}
+
+/* ==================== 分类 ==================== */
+function renderCats(){
+  const counts = {};
+  DOCS.forEach(d=>counts[d.category]=(counts[d.category]||0)+1);
+  const items = [{id:"", name:"全部文档", cnt:DOCS.length}, ...CATEGORIES.map(c=>({...c,cnt:counts[c.id]||0}))];
+  $("cat-list").innerHTML = items.map(c=>`
+    <div class="cat-item ${activeCat===c.id?'active':''}" data-cat="${c.id}">
+      <span>${escapeHtml(c.name)}</span><span class="cnt">${c.cnt}</span>
+    </div>`).join("");
+}
+
+/* ==================== 文档列表 ==================== */
+function filteredDocs(){
+  const q = $("search").value.trim().toLowerCase();
+  return DOCS.filter(d=>{
+    if(activeCat && d.category!==activeCat) return false;
+    if(!q) return true;
+    const hay = (d.title+" "+d.summary+" "+d.tags.join(" ")).toLowerCase();
+    return hay.includes(q);
+  });
+}
+
+function renderList(){
+  const list = filteredDocs();
+  if(!list.length){ $("doc-list").innerHTML = '<div class="empty">没有匹配的文档。</div>'; return; }
+  $("doc-list").innerHTML = list.map(d=>`
+    <div class="doc-item ${activeId===d.id?'active':''}" data-id="${d.id}">
+      <div class="t">
+        ${d.pinned?'<span class="badge pin">置顶</span>':''}
+        ${escapeHtml(d.title)}
+        ${isFav(d.id)?'<span class="badge fav">已收藏</span>':''}
+      </div>
+      <div class="s">${escapeHtml(d.summary)}</div>
+      <div class="meta">
+        <span class="badge">${escapeHtml(catName(d.category))}</span>
+        ${d.tags.map(t=>`<span class="badge tag">${escapeHtml(t)}</span>`).join("")}
+        <span class="badge">${d.version}</span>
+        <span class="badge">${escapeHtml(d.author)}</span>
+        <span class="badge">更新于 ${d.updatedAt}</span>
+      </div>
+    </div>`).join("");
+}
+
+/* ==================== 阅读侧栏 ==================== */
+function renderSide(){
+  const d = byId(activeId);
+  if(!d){ $("reader-side").innerHTML = '<div class="empty">从左侧文档库选择一篇文档查看。</div>'; return; }
+  const outline = d.body.filter(b=>b.type==="h2").map((b,i)=>`<a href="javascript:void(0)">${escapeHtml(b.text)}</a>`).join("");
+  $("reader-side").innerHTML = `
+    <h3>文档信息</h3>
+    <div class="doc-meta">
+      <span>作者：${escapeHtml(d.author)}</span>
+      <span>版本：${d.version}</span>
+      <span>更新：${d.updatedAt}</span>
+      <span>阅读：${d.views}</span>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <button class="btn ghost" id="side-fav">${isFav(d.id)?"取消收藏":"收藏"}</button>
+      <button class="btn ghost" id="side-edit">编辑文档</button>
+    </div>
+    <h3>目录大纲</h3>
+    <div class="outline">${outline||'<div class="empty">暂无小标题</div>'}</div>
+    <h3 style="margin-top:14px">最近版本</h3>
+    <div class="history">${d.history.slice(0,3).map(h=>`
+      <div class="history-item"><div class="v">${h.version} · ${escapeHtml(h.author)}</div>
+      <div class="m">${h.at} · ${escapeHtml(h.summary)}</div></div>`).join("")}
+    </div>`;
+  $("side-fav").onclick = ()=>toggleFav(d.id);
+  $("side-edit").onclick = ()=>openModal(d);
+}
+
+/* ==================== 阅读正文 ==================== */
+function renderReader(){
+  const d = byId(activeId);
+  if(!d) return;
+  const blocks = d.body.map(b=>{
+    if(b.type==="h2") return `<h2>${escapeHtml(b.text)}</h2>`;
+    if(b.type==="ul") return `<ul>${b.items.map(i=>`<li>${escapeHtml(i)}</li>`).join("")}</ul>`;
+    return `<p>${escapeHtml(b.text)}</p>`;
+  }).join("");
+  const comments = d.comments.map(c=>`
+    <div class="comment"><div class="who">${escapeHtml(c.author)} · ${c.at}</div><div class="txt">${escapeHtml(c.text)}</div></div>`).join("");
+  $("reader-panel").innerHTML = `
+    <div class="reader panel" style="border:1px solid var(--line)">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <button class="btn ghost" id="reader-back">← 返回文档库</button>
+        <span class="badge">${escapeHtml(catName(d.category))}</span>
+      </div>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        ${d.tags.map(t=>`<span class="badge tag">${escapeHtml(t)}</span>`).join("")}
+      </div>
+      <h2 style="margin-top:10px">${escapeHtml(d.title)}</h2>
+      <div class="doc-meta">作者：${escapeHtml(d.author)} ｜ 版本 ${d.version} ｜ 更新于 ${d.updatedAt} ｜ 阅读 ${d.views}</div>
+      ${blocks}
+      <h3 style="margin:18px 0 10px">评论（${d.comments.length}）</h3>
+      ${comments||'<div class="empty">暂无评论，欢迎补充。</div>'}
+      <div class="field" style="margin-top:12px">
+        <textarea id="comment-text" placeholder="写下你的评论…"></textarea>
+      </div>
+      <div class="row">
+        <button class="btn" id="comment-add">发表评论</button>
+      </div>
+    </div>`;
+  $("doc-list").style.display="none";
+  $("reader-panel").style.display="block";
+  $("reader-back").onclick = backToList;
+  $("comment-add").onclick = ()=>{
+    const t = $("comment-text").value.trim();
+    if(!t) return;
+    d.comments.push({author:"我", at:"2026-12-21", text:t});
+    renderReader(); renderSide(); renderList();
+  };
+}
+function backToList(){
+  $("reader-panel").style.display="none";
+  $("doc-list").style.display="";
+  activeId=null; renderSide(); renderList();
+}
+function openReader(id){
+  activeId=id;
+  const d=byId(activeId); d.views=(d.views||0)+1;
+  renderReader(); renderSide(); renderList();
+}
+
+/* ==================== 版本历史 ==================== */
+function renderHistory(){
+  const rows = [];
+  DOCS.forEach(d=>d.history.forEach(h=>rows.push({doc:d, ...h})));
+  rows.sort((a,b)=>b.at.localeCompare(a.at));
+  $("history-list").innerHTML = rows.map(h=>`
+    <div class="history-item" data-doc="${h.doc.id}">
+      <div class="v">${h.version} · ${escapeHtml(h.doc.title)}</div>
+      <div class="m">${h.at} · ${escapeHtml(h.author)} · ${escapeHtml(h.summary)}</div>
+    </div>`).join("");
+}
+
+/* ==================== 渲染调度 ==================== */
+function render(){
+  renderStats(); renderCats(); renderList(); renderSide(); renderHistory();
+}
+
+/* ==================== 弹窗：新增 / 编辑 ==================== */
+function openModal(d){
+  editingId = d ? d.id : null;
+  $("modal-title").textContent = d ? "编辑文档" : "新增文档";
+  $("f-category").innerHTML = CATEGORIES.map(c=>`<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+  $("f-title").value = d ? d.title : "";
+  $("f-category").value = d ? d.category : "guide";
+  $("f-tags").value = d ? d.tags.join(", ") : "";
+  $("f-summary").value = d ? d.summary : "";
+  $("f-body").value = d ? d.body.map(b=>b.type==="h2"?"## "+b.text : b.type==="ul"?"- "+b.items.join("\n- ") : b.text).join("\n") : "";
+  $("mask").classList.add("open");
+}
+function closeModal(){ $("mask").classList.remove("open"); }
+
+function parseBody(text){
+  const blocks = [];
+  text.split(/\n/).forEach(line=>{
+    const s = line.trim();
+    if(!s) return;
+    if(s.startsWith("## ")) blocks.push({type:"h2", text:s.slice(3).trim()});
+    else if(s.startsWith("- ")){
+      const last = blocks[blocks.length-1];
+      if(last && last.type==="ul") last.items.push(s.slice(2).trim());
+      else blocks.push({type:"ul", items:[s.slice(2).trim()]});
+    } else blocks.push({type:"p", text:s});
+  });
+  return blocks.length ? blocks : [{type:"p", text:"（暂无正文）"}];
+}
+
+function saveDoc(){
+  const title = $("f-title").value.trim();
+  if(!title){ alert("请填写标题"); return; }
+  const category = $("f-category").value;
+  const tags = $("f-tags").value.split(",").map(x=>x.trim()).filter(Boolean);
+  const summary = $("f-summary").value.trim();
+  const body = parseBody($("f-body").value);
+  if(editingId){
+    const d = byId(editingId);
+    const prevVer = d.version;
+    d.title=title; d.category=category; d.tags=tags; d.summary=summary; d.body=body;
+    d.updatedAt="2026-12-21"; d.author=d.author;
+    const n = parseInt(d.version.replace(/\D/g,""))||0;
+    d.version = "v"+(n+0.1).toFixed(1);
+    d.history.push({version:d.version, at:"2026-12-21", author:d.author, summary:"基于编辑更新文档内容"});
+  } else {
+    const id = "wiki-"+String(DOCS.length+1).padStart(2,"0");
+    DOCS.push({
+      id, title, category, tags, summary, body,
+      author:"我", version:"v1.0", updatedAt:"2026-12-21", pinned:false, views:1, likes:0,
+      history:[{version:"v1.0", at:"2026-12-21", author:"我", summary:"初版入库"}],
+      comments:[]
+    });
+  }
+  closeModal(); render();
+}
+
+/* ==================== 事件绑定 ==================== */
+$("cat-list").addEventListener("click", e=>{
+  const it = e.target.closest(".cat-item"); if(!it) return;
+  activeCat = it.dataset.cat; backToList(); renderCats(); renderList();
+});
+$("search").addEventListener("input", ()=>{ backToList(); renderList(); });
+$("doc-list").addEventListener("click", e=>{
+  const item = e.target.closest(".doc-item"); if(!item) return;
+  openReader(item.dataset.id);
+});
+$("history-list").addEventListener("click", e=>{
+  const it = e.target.closest(".history-item"); if(!it) return;
+  document.querySelector('.tab-btn[data-view="list"]').click();
+  openReader(it.dataset.doc);
+});
+document.querySelectorAll(".tab-btn").forEach(btn=>{
+  btn.addEventListener("click", ()=>{
+    document.querySelectorAll(".tab-btn").forEach(b=>b.classList.remove("active"));
+    document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));
+    btn.classList.add("active");
+    $("view-"+btn.dataset.view).classList.add("active");
+  });
+});
+$("modal-cancel").onclick = closeModal;
+$("modal-save").onclick = saveDoc;
+$("mask").addEventListener("click", e=>{ if(e.target===$("mask")) closeModal(); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeModal(); });
+
+/* 新增文档入口：挂在侧栏分类下方 */
+const addBtn = document.createElement("button");
+addBtn.className = "btn"; addBtn.style.width="100%"; addBtn.style.marginTop="12px";
+addBtn.textContent = "＋ 新增文档";
+addBtn.onclick = ()=>openModal(null);
+document.querySelector("#cat-list").parentElement.appendChild(addBtn);
+
+/* 首屏：文档库列表 */
+activeId = null;
+render();
+</script>
+</body>
+</html>

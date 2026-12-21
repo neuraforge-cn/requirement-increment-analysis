@@ -1,7 +1,7 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "app",
-  "generatedAt": "2026-12-21T14:45:00+08:00",
+  "generatedAt": "2026-12-21T16:50:00+08:00",
   "requirements": [
     {
       "id": "INC-001",
@@ -49,6 +49,18 @@
       "source": "seed",
       "versionTag": "v0.1",
       "owner": "产品组",
+      "createdAt": "2026-12-21"
+    },
+    {
+      "id": "INC-005",
+      "projectKey": "wiki",
+      "rawReq": "新建一个wiki项目",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.1",
+      "owner": "知识管理组",
       "createdAt": "2026-12-21"
     }
   ]

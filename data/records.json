@@ -107,6 +107,32 @@
         "branch": "app",
         "baseCommit": "94241bf8e63d09997c70783c43aad78625e23400"
       }
+    },
+    {
+      "id": "INC-005",
+      "projectKey": "wiki",
+      "rawReq": "新建一个wiki项目",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.1",
+      "owner": "知识管理组",
+      "createdAt": "2026-12-21",
+      "beforeSummary": "现有基线含 Logo 自动生成软件、研发文档知识库、数字孪生三个项目，无团队 Wiki、文档目录组织与版本历史类项目及原型。",
+      "afterSummary": "目标：新建 Wiki 项目，集中沉淀团队文档与经验，按分类目录组织，支持检索、标签筛选、阅读预览、版本历史、评论讨论与收藏。MVP：文档库列表与全文检索；侧边分类目录；正文阅读（标题/标签/作者/版本/更新时间）；新增与编辑文档并留版本记录；评论条目；收藏与置顶；版本历史视图。边界：原型为前端静态内存演示，不接后端存储、账号权限与实时协同；后续可扩展权限空间、全文检索、版本 diff、协同编辑与通知。",
+      "impact": "新增项目原型页 projects/wiki/prototype/index.html；管理台登记 wiki 项目与 INC-005 增量记录。",
+      "affectedFiles": [
+        "projects/wiki/prototype/index.html",
+        "data/projects.json",
+        "data/records.json",
+        "data/requirements.json"
+      ],
+      "note": "项目立项与原型交付",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "app",
+        "baseCommit": "958bcedb356d4d239543ebf5b12a4f18ad79efa0"
+      }
     }
   ]
 }
