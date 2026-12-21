@@ -56,7 +56,7 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok",
         "publishReady": publish_ready(),
-        "devPoller": {"executor": "agent", "running": False, "dueCount": len(snapshot.get("due") or [])},
+        "devRounds": {"executor": "agent", "pendingCount": len(snapshot.get("pending") or [])},
     }
 
 

@@ -19,7 +19,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="扫描启动研发项目，分析需求与原型落地情况并开发应用代码")
     parser.add_argument("--project", default="", help="只处理指定项目 key，默认扫描全部启动研发项目")
     parser.add_argument("--dry-run", action="store_true", help="只扫描分析并写记录，不改研发代码")
-    parser.add_argument("--poll", action="store_true", help="列出到期自动研发项目，供 Agent 执行；轮次为 0 的项目跳过")
+    parser.add_argument("--poll", action="store_true", help="列出仍有剩余自动开发次数的项目，供 Agent 连续执行；轮次为 0 的项目跳过")
     parser.add_argument("--agent-round", action="store_true", help="Agent 完成自动研发后回写过程记录")
     args = parser.parse_args()
     if args.poll:
