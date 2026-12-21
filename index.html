@@ -121,8 +121,10 @@
   .toast{position:fixed;right:20px;bottom:20px;z-index:60;display:none;max-width:360px;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.28)}
   .toast.show{display:block}
   .proj a,.proj button{cursor:pointer}
-  .proj-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
-  .proj-actions a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+  .proj-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;align-items:center}
+  .proj-actions .btn,
+  .proj-actions a.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;padding:0 12px;border:1px solid transparent;border-radius:8px;font-size:13px;line-height:1;text-decoration:none}
+  .proj-actions .btn.ghost{border-color:var(--line)}
   .proj-actions a.btn:hover{text-decoration:none}
   .tech-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .badge.tech-tag{background:rgba(45,212,191,.12);color:var(--accent)}
@@ -704,9 +706,9 @@ function renderProjects(records){
         ${appBtn}
         ${releaseLinks(p)}
         <button class="btn ghost" type="button" data-list="${escapeHtml(p.key)}">需求清单</button>
-        ${projectStarted(p) ? '' : `<button class="btn ghost" type="button" data-tech="${escapeHtml(p.key)}">修改技术选型</button>`}
+        ${projectStarted(p) ? '' : `<button class="btn ghost" type="button" data-tech="${escapeHtml(p.key)}">技术选型</button>`}
         ${projectStarted(p) ? '' : `<button class="btn" type="button" data-start="${escapeHtml(p.key)}">启动研发</button>`}
-        ${projectStarted(p) ? `<button class="btn ghost" type="button" data-strategy="${escapeHtml(p.key)}">修改研发策略</button>` : ''}
+        ${projectStarted(p) ? `<button class="btn ghost" type="button" data-strategy="${escapeHtml(p.key)}">研发策略</button>` : ''}
         ${projectStarted(p) ? `<button class="btn" type="button" data-close-version="${escapeHtml(p.key)}">版本结项</button>` : ''}
       </div>
     </div>`;
