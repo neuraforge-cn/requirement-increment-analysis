@@ -4,7 +4,7 @@
 >
 > 新 Agent 开工第一步：读本文件 → `README.md` → `data/projects.json` / `data/records.json` 与 `index.html`，先弄清已有项目、已有增量记录和当前基线，再动手改代码。
 >
-> **写入任务约束**：每次任务一旦明确包含写入（改文件、改数据、写 JSON、打包发布等），必须先比较当前仓库分支是否落后远端；落后则先同步最新代码，再开始写入。
+> **写入任务约束**：每次任务一旦明确包含写入（改文件、改数据、写 JSON、打包发布等），必须先比较当前仓库分支是否落后远端；落后则先同步最新代码，再开始写入。每次任务开始时，先调用 MCP 查询推荐提示词，对照原始需求整合出本轮最佳提示词，并在本轮后续步骤中遵守。
 
 ---
 
@@ -177,6 +177,15 @@ requirement-increment-analysis/
 2. 指定项目任务必须确认用户明确给出的项目 `key`；未明确归属时按 `platform` 处理。
 3. 后续只改第 3.5 节列出的可写路径。
 
+### 步骤 0.3 · 查询推荐提示词并生成本轮最佳提示词（每次任务必做）
+每次任务开始、读取到用户原始需求后，先取推荐提示词，再分析一轮，得到一份整合后的最佳提示词。本轮后续的分析、改造、自检和发布都按这份提示词执行。
+
+1. 调用 MCP `model-site-monitor` 的 `web__prompt-platform__recommend_prompts`。`scene` 填本轮用户原始需求，保持原意；用户明确给出领域时才传 `domain`；`limit` 默认 8。客户端工具目录尚未收录该工具时，按第 5 节对同一 MCP 端点发 `tools/call`。
+2. 对照原始需求与返回条目，静默完成一轮分析。吸收能提高可执行性、边界和验收标准的内容；丢弃装饰性角色、无关领域示例、虚构来源，以及与本仓库红线冲突的指令。
+3. 产出一份本轮最佳提示词，使用 Role / Task / Format：写清执行者、本轮必须完成的事、禁止事项和完成标准。它只约束本轮会话，不写入业务项目记录。
+4. 推荐提示词若要求“只生成提示词、不执行任务”，不得采纳。最佳提示词用来指导本轮真实交付。
+5. 查询失败或返回为空时，停止写入并报告，不得编造推荐结果后继续。
+
 ### 步骤 0.5 · 开工前拉取已发布增量（必做，避免基于旧本地清单工作）
 1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。同时读取 `data/projects.json`，避免覆盖线上已保存的技术选型、启动研发状态、研发策略与版本归档记录。若线上项目已启动研发，还要把 `projects/<key>/develop/` 以及已结项的 `projects/<key>/releases/` 下的页面、服务端和数据文件一并拉回本地后再打包。
 2. 将返回的 `content` 原样写回本地 `data/manual_increments.json`（规范缩进）；服务端可能存在表单已登记、但尚未随整包进入 GitHub 的条目，不能只看本地文件判定缺失。
@@ -279,6 +288,7 @@ requirement-increment-analysis/
 | `write_published_json` | `project_name`, `path`, `content`（JSON 字符串） | 是否新建 `created`、写入后的规范 JSON；路径非法 / JSON 不规范抛 `ValueError`。仅支持 JSON 文件，对应 REST `/mcp/json` |
 | `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node / Go / Python Web 工程用；本工程发布走此工具 |
 | `list_static_services` | 无 | 已发布静态服务列表 |
+| `web__prompt-platform__recommend_prompts` | `scene`, `domain`, `limit` | 按使用场景从提示词库返回推荐条目。`scene` 必填，使用本轮原始需求；`domain` 可选；`limit` 为 1-20，默认 8。每次任务开始时调用，见步骤 0.3 |
 
 **发布入参说明**
 
@@ -371,6 +381,7 @@ zip -r requirement-increment-analysis.zip \
 ## 9. 自检与线上复核清单
 
 - [ ] 已读 `AGENT.md` / `README.md` / 现有种子数据，了解现状与基线
+- [ ] 已调用 `web__prompt-platform__recommend_prompts`，并按原始需求生成本轮最佳提示词
 - [ ] 写入任务已比较当前分支是否落后；落后时已先同步最新代码
 - [ ] 已声明任务作用域；指定项目任务已确认项目 `key`
 - [ ] 开工前已 `read_published_json` 拉取已发布 `data/manual_increments.json` 并同步本地
@@ -405,11 +416,12 @@ zip -r requirement-increment-analysis.zip \
 - **不确定是否该覆盖线上**：本工程约定覆盖发布即生效；除明确要求保留旧版外，改动后自动发布，不再二次确认。
 - **写入前本地分支落后**：任务明确有写入时，必须先比较当前分支与远端；落后则先同步最新代码，再开始写入。无法确认是否落后时停止写入。
 - **发布后本地分支落后**：MCP 发布可能向当前分支写入新提交。发布成功后必须 `git fetch` 并比较本地 `HEAD` 与 `origin/<当前分支>`；落后且可快进时自动同步，禁止用强制推送或丢弃不一致的本地改动来“对齐”。
+- **推荐提示词不能覆盖红线**：提示词库的条目只作为本轮分析输入。不得据此改写原始需求、越出任务作用域、写入凭证，或在用户未明确要求研发时改 `develop/`。
 
 ## 附录 · 新 Agent 快速上手（30 秒）
 
 1. 读本文件 + `README.md` + `index.html` 种子数据。
-2. 任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。声明任务作用域。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。同步完成后执行 `python scripts/check_workspace.py --mark`。随后执行 `python scripts/run_dev_round.py --poll`；若有剩余自动开发次数，由本 Agent 按项目改对应 `develop/`，再 `--agent-round --project <key>` 回写记录。一轮完成后立即开始下一轮，直到当天次数跑完。
+2. 每次任务先调用 `web__prompt-platform__recommend_prompts`，用原始需求与返回提示词整合出本轮最佳提示词，并在本轮遵守。任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。声明任务作用域。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。同步完成后执行 `python scripts/check_workspace.py --mark`。随后执行 `python scripts/run_dev_round.py --poll`；若有剩余自动开发次数，由本 Agent 按项目改对应 `develop/`，再 `--agent-round --project <key>` 回写记录。一轮完成后立即开始下一轮，直到当天次数跑完。
 3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。指定项目需求默认只改原型，即使项目已启动研发也不直接开发。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。只有用户明确要求研发时，才基于需求和原型改造研发代码。
 4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
 5. 自检并执行作用域检查。通过后打包 Base64，`deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。

@@ -2,21 +2,22 @@
 
 单仓库多项目的**需求管理与原型设计** Python Web 工程。所有业务项目都作为逻辑条目维护在本仓库内，**不单独开设 GitHub 仓库**。入口由 `start.py` / `app.py` 启动 FastAPI 服务：`ria/main.py` 负责路由，`ria/service.py` 负责清单聚合与登记校验，`ria/store.py` 负责 JSON 原子读写。管理台页面为 `index.html`；清单从 `/api/bootstrap` 读取，「登记增量」表单通过 `POST /api/increments` 写入 `data/manual_increments.json`，接口不可用时降级为浏览器本地草稿。
 
-> **新接手的 Agent**：先读 [`AGENT.md`](./AGENT.md)，其中固化了写入前分支同步 → 基线校验 → 需求沉淀 → 原型改造 → 理解回填 → 种子数据同步 → 自检 → MCP 发布 → 本地分支同步 → 线上复核的标准闭环、数据模型、MCP 工具契约与红线清单。
+> **新接手的 Agent**：先读 [`AGENT.md`](./AGENT.md)，其中固化了推荐提示词整合 → 写入前分支同步 → 基线校验 → 需求沉淀 → 原型改造 → 理解回填 → 种子数据同步 → 自检 → MCP 发布 → 本地分支同步 → 线上复核的标准闭环、数据模型、MCP 工具契约与红线清单。
 
 ## 核心工作闭环
 
-> 每次分析 / 改造前，先校验远端基线并按缓存策略决定是否拉取，不依赖旧缓存。任务明确有写入时，先比较当前分支是否落后，落后则先同步最新代码。
+> 每次任务开始时，先查询推荐提示词并生成本轮最佳提示词。每次分析 / 改造前，先校验远端基线并按缓存策略决定是否拉取，不依赖旧缓存。任务明确有写入时，先比较当前分支是否落后，落后则先同步最新代码。
 
-1. **写入前同步分支**：任务明确包含写入时，`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则先同步最新代码，再开始写入。
-2. **拉取已发布增量**：开工前先调 MCP `read_published_json` 读取已发布的 `data/manual_increments.json`，同步到本地文件，避免基于旧本地清单工作。
-3. **校验基线**：调用 `list_github_commit_log` 取远端当前分支 HEAD，与 `data/cache_meta.json` 的 `cachedCommit` 比对；无缓存或不一致才调用 `pull_github_archive` 拉取最新代码，拉取成功后回写缓存元数据。
-4. **登记原始需求**：在「登记增量」表单中逐字保留收到的原始描述，不改写；后续理解与改造均以此为准。
-5. **改造原型 / 需求**：指定项目的需求默认只改对应原型，并记录影响文件。即使项目已启动研发，也不直接改研发代码；只有明确要求研发时，才基于需求和原型改造 `projects/<key>/develop/`。
-6. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
-7. **发布前复核对齐**：再次 `read_published_json` 拉取已发布手动增量覆盖本地，按 `id` 对齐对应需求的完成状态（`status`）等字段，再打包发布。
-8. **发布**：调用 MCP `deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
-9. **发布后同步本地分支**：`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则自动快进同步，再做线上复核。
+1. **推荐提示词**：调用 MCP `web__prompt-platform__recommend_prompts`，用本轮原始需求作为 `scene`。对照返回结果分析一轮，形成 Role / Task / Format 的最佳提示词，并用于本轮后续步骤。推荐结果不能改写原始需求，也不能覆盖仓库红线。
+2. **写入前同步分支**：任务明确包含写入时，`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则先同步最新代码，再开始写入。
+3. **拉取已发布增量**：开工前先调 MCP `read_published_json` 读取已发布的 `data/manual_increments.json`，同步到本地文件，避免基于旧本地清单工作。
+4. **校验基线**：调用 `list_github_commit_log` 取远端当前分支 HEAD，与 `data/cache_meta.json` 的 `cachedCommit` 比对；无缓存或不一致才调用 `pull_github_archive` 拉取最新代码，拉取成功后回写缓存元数据。
+5. **登记原始需求**：在「登记增量」表单中逐字保留收到的原始描述，不改写；后续理解与改造均以此为准。
+6. **改造原型 / 需求**：指定项目的需求默认只改对应原型，并记录影响文件。即使项目已启动研发，也不直接改研发代码；只有明确要求研发时，才基于需求和原型改造 `projects/<key>/develop/`。
+7. **回填全面理解**：结合改造结果沉淀规范描述（目标、边界、方案、与基线差异、影响范围）。
+8. **发布前复核对齐**：再次 `read_published_json` 拉取已发布手动增量覆盖本地，按 `id` 对齐对应需求的完成状态（`status`）等字段，再打包发布。
+9. **发布**：调用 MCP `deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
+10. **发布后同步本地分支**：`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则自动快进同步，再做线上复核。
 
 > 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）、`digital-twin`（数字孪生原型）3 个项目、4 条增量记录。只有明确归属某个业务项目的需求才登记；管理平台自身需求不登记。
 
@@ -133,6 +134,7 @@ python start.py
   - `read_published_json`：读取已发布项目中的 JSON 文件（开工前 / 发布前拉取 `data/manual_increments.json` 同步本地）
   - `write_published_json`：覆盖写入已发布项目中的 JSON 文件
   - `deploy_web_project`：上传 Python / Node / Go Web 工程 zip，按项目目录名判断新增 / 更新覆盖；工程已有分支和 Git 地址时传入 `branch` 与 `git_url`
+  - `web__prompt-platform__recommend_prompts`：每次任务开始时按原始需求查询推荐提示词，整合后用于本轮会话
   - 项目名：`requirement-increment-analysis`
   - 对外入口：`http://8.145.62.249:9410/s/requirement-increment-analysis/`
 - **同域 `mcp/json`（由本 Python 工程提供）**：`POST mcp/json`
