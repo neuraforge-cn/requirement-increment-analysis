@@ -26,7 +26,13 @@
         "mode": "auto",
         "updatedAt": "2026-12-21"
       },
-      "releases": []
+      "releases": [
+        {
+          "version": "V1",
+          "path": "projects/logo-generator/releases/V1/index.html",
+          "archivedAt": "2026-12-21"
+        }
+      ]
     },
     {
       "key": "doc-kb-manager",
