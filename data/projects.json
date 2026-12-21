@@ -20,7 +20,13 @@
       },
       "startedAt": "",
       "baselineCommit": "d36639aaf64c6c33d75c9ac4a68303cbc1f421f",
-      "updatedAt": "2026-12-20"
+      "updatedAt": "2026-12-20",
+      "devStrategy": {
+        "dailyRounds": 0,
+        "mode": "manual",
+        "updatedAt": ""
+      },
+      "releases": []
     },
     {
       "key": "doc-kb-manager",
@@ -40,7 +46,19 @@
       },
       "startedAt": "2026-12-20",
       "baselineCommit": "a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c",
-      "updatedAt": "2026-12-20"
+      "updatedAt": "2026-12-21",
+      "devStrategy": {
+        "dailyRounds": 0,
+        "mode": "manual",
+        "updatedAt": ""
+      },
+      "releases": [
+        {
+          "version": "V1",
+          "path": "projects/doc-kb-manager/releases/V1/index.html",
+          "archivedAt": "2026-12-21"
+        }
+      ]
     }
   ]
 }

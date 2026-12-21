@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>研发文档与知识库优化平台 · 研发应用</title>
+<style>
+  :root{
+    --bg:#0f1620; --panel:#17212e; --panel-2:#1e2a3a; --line:#2c3a4d;
+    --text:#e6edf3; --muted:#9db1c5; --accent:#2dd4bf; --accent-2:#38bdf8;
+    --chip:#223044; --radius:12px; --warn:#f59e0b; --danger:#f87171; --ok:#34d399;
+    --fresh:#2dd4bf; --stale:#f59e0b; --gap:#f87171; --review:#38bdf8;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;font-size:15px}
+  a{color:var(--accent-2);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  header.top{border-bottom:1px solid var(--line);padding:22px 0 18px;background:linear-gradient(135deg,#142234 0%,#0f1620 60%)}
+  .kicker{color:var(--accent);font-size:13px;letter-spacing:.18em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:24px}
+  .subtitle{color:var(--muted);margin-top:6px;max-width:860px}
+  .top-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .back{font-size:13px}
+  nav.tabs{border-bottom:1px solid var(--line);background:#121b26;position:sticky;top:0;z-index:20}
+  .tab-list{display:flex;gap:4px;flex-wrap:wrap}
+  .tab-btn{background:none;border:0;color:var(--muted);padding:14px 18px;font-size:15px;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+  .tab-btn:hover{color:var(--text)}
+  main{padding:22px 0 60px}
+  .view{display:none}
+  .view.active{display:block}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:20px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+  .stat .num{font-size:26px;font-weight:700}
+  .stat .lbl{color:var(--muted);font-size:13px;margin-top:4px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+  .panel h3{font-size:15px;margin-bottom:12px}
+  .toolbar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+  .toolbar input,.toolbar select,.field input,.field select,.field textarea{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 12px;font-family:inherit;font-size:14px
+  }
+  .toolbar input{min-width:220px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .field label{font-size:13px;color:var(--muted)}
+  .field textarea{resize:vertical;min-height:88px}
+  .hint{color:var(--danger);font-size:12px;min-height:16px}
+  .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:10px 16px;font-weight:600;cursor:pointer;font-family:inherit;font-size:14px}
+  .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+  .btn.small{padding:7px 12px;font-size:13px}
+  .btn.danger{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+  .doc-list,.kb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px;cursor:pointer;text-align:left;color:inherit;font:inherit;width:100%}
+  .card:hover,.card:focus{border-color:var(--accent);outline:none}
+  .card .doc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:8px}
+  .card .doc-title{font-size:15px;font-weight:600}
+  .card .doc-desc{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .card .doc-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12px}
+  .badge{font-size:12px;padding:2px 10px;border-radius:8px;background:var(--chip);color:var(--muted)}
+  .badge.type{background:var(--panel-2)}
+  .st{font-size:12px;padding:2px 10px;border-radius:8px;font-weight:600}
+  .st-fresh{color:var(--fresh)} .st-stale{color:var(--stale)} .st-gap{color:var(--gap)} .st-review{color:var(--review)}
+  .kb-item{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--panel-2)}
+  .kb-item .kb-title{font-size:14px;font-weight:600;margin-bottom:4px}
+  .kb-item .kb-points{color:var(--muted);font-size:13px}
+  .kb-item .kb-rule{color:var(--muted);font-size:12px;margin-top:6px}
+  .kb-actions{display:flex;gap:8px;margin-top:10px}
+  .queue{display:flex;flex-direction:column;gap:10px}
+  .queue-item{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  .queue-item .q-title{font-weight:600}
+  .queue-item .q-desc{color:var(--muted);font-size:13px}
+  .suggest{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:var(--panel-2)}
+  .suggest .s-body{flex:1}
+  .suggest .s-title{font-size:14px;font-weight:600}
+  .suggest .s-desc{color:var(--muted);font-size:13px}
+  .suggest .s-src{color:var(--accent-2);font-size:12px;margin-top:4px}
+  .tag{font-size:11px;padding:1px 8px;border-radius:6px;background:var(--chip);color:var(--muted);margin-left:6px}
+  .body-box{white-space:pre-wrap;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:13px;color:var(--muted);margin-bottom:16px}
+  .history{display:flex;flex-direction:column;gap:10px}
+  .history-item{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  .history-item .h-meta{color:var(--muted);font-size:12px}
+  .empty{color:var(--muted);text-align:center;padding:36px 0}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .modal-mask.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;max-width:760px;width:100%;max-height:86vh;overflow:auto}
+  .modal.narrow{max-width:460px}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+  .modal-head h3{font-size:16px}
+  .modal-close{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:8px;width:32px;height:32px;cursor:pointer;font-size:18px;line-height:1}
+  .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}
+  .split{display:grid;grid-template-columns:1.2fr .8fr;gap:16px}
+  .check-list{display:flex;flex-direction:column;gap:6px;max-height:140px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+  .check-list label{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text)}
+  .toast{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:var(--panel-2);border:1px solid var(--line);padding:10px 16px;border-radius:10px;font-size:13px;display:none;z-index:60}
+  .muted{color:var(--muted);font-size:13px}
+  @media(max-width:900px){.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <div>
+        <div class="kicker">业务项目研发应用 · doc-kb-manager</div>
+        <h1>研发文档与知识库优化平台 · 研发应用</h1>
+        <p class="subtitle">文档、知识、扫描与采纳走同域服务端接口。页面能力对齐当前原型：筛选、详情、知识维护与更新记录。</p>
+      </div>
+      <a class="back" href="/">返回管理台</a>
+    </div>
+  </div>
+</header>
+<nav class="tabs">
+  <div class="wrap tab-list">
+    <button class="tab-btn active" data-view="workbench" type="button">优化工作台</button>
+    <button class="tab-btn" data-view="docs" type="button">文档库</button>
+    <button class="tab-btn" data-view="kb" type="button">知识库</button>
+    <button class="tab-btn" data-view="history" type="button">更新记录</button>
+  </div>
+</nav>
+<main class="wrap">
+  <div class="stats" id="stats"></div>
+  <section class="view active" id="view-workbench">
+    <div class="toolbar">
+      <button class="btn" id="btn-scan" type="button">按知识库扫描优化</button>
+      <span class="muted" id="scan-meta">尚未扫描</span>
+    </div>
+    <div class="panel">
+      <h3>待处理建议</h3>
+      <div class="queue" id="queue"></div>
+    </div>
+  </section>
+  <section class="view" id="view-docs">
+    <div class="toolbar">
+      <input id="doc-search" maxlength="200" placeholder="请输入文档名称">
+      <select id="f-status">
+        <option value="">请选择状态</option>
+        <option value="fresh">新鲜</option>
+        <option value="review">待更新</option>
+        <option value="stale">过期</option>
+        <option value="gap">缺口</option>
+      </select>
+      <select id="f-type">
+        <option value="">请选择类型</option>
+        <option>需求</option><option>设计</option><option>接口</option><option>运维</option><option>规范</option><option>流程</option>
+      </select>
+      <button class="btn ghost small" id="btn-reset-docs" type="button">重置</button>
+      <button class="btn small" id="btn-add-doc" type="button">新增文档</button>
+      <span class="badge" id="count-badge">文档 0</span>
+    </div>
+    <div class="doc-list" id="doc-list"></div>
+  </section>
+  <section class="view" id="view-kb">
+    <div class="toolbar">
+      <input id="kb-search" maxlength="200" placeholder="请输入知识标题">
+      <select id="kb-cat-filter">
+        <option value="">请选择分类</option>
+        <option>需求闭环</option><option>接口契约</option><option>运维基线</option><option>数据口径</option><option>协同规范</option>
+      </select>
+      <button class="btn ghost small" id="btn-reset-kb" type="button">重置</button>
+      <button class="btn small" id="btn-add-kb" type="button">新增知识条目</button>
+    </div>
+    <div class="kb-grid" id="kb-list"></div>
+  </section>
+  <section class="view" id="view-history">
+    <div class="history" id="history-list"></div>
+  </section>
+</main>
+<div class="modal-mask" id="doc-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modal-title">文档详情</h3>
+      <button class="modal-close" id="doc-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="toolbar" id="modal-meta"></div>
+    <div class="split">
+      <div>
+        <div class="body-box" id="modal-body"></div>
+        <h3>优化建议</h3>
+        <div id="modal-suggest"></div>
+      </div>
+      <div>
+        <h3>关联知识</h3>
+        <div id="modal-kb"></div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="modal-mask" id="form-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="form-title">新增文档</h3>
+      <button class="modal-close" id="form-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="form-doc">
+      <div class="field"><label>文档名称</label><input id="doc-title" placeholder="请输入文档名称"><div class="hint" id="err-doc-title"></div></div>
+      <div class="field"><label>类型</label>
+        <select id="doc-type"><option value="">请选择类型</option><option>需求</option><option>设计</option><option>接口</option><option>运维</option><option>规范</option><option>流程</option></select>
+        <div class="hint" id="err-doc-type"></div>
+      </div>
+      <div class="field"><label>摘要</label><input id="doc-desc" placeholder="请输入摘要"><div class="hint" id="err-doc-desc"></div></div>
+      <div class="field"><label>正文</label><textarea id="doc-body" placeholder="请输入正文"></textarea><div class="hint" id="err-doc-body"></div></div>
+      <div class="field"><label>关联知识</label><div class="check-list" id="doc-kb-checks"></div></div>
+    </div>
+    <div id="form-kb" hidden>
+      <div class="field"><label>知识标题</label><input id="kb-title" placeholder="请输入知识标题"><div class="hint" id="err-kb-title"></div></div>
+      <div class="field"><label>分类</label>
+        <select id="kb-cat"><option value="">请选择分类</option><option>需求闭环</option><option>接口契约</option><option>运维基线</option><option>数据口径</option><option>协同规范</option></select>
+        <div class="hint" id="err-kb-cat"></div>
+      </div>
+      <div class="field"><label>要点</label><textarea id="kb-points" placeholder="请输入要点"></textarea><div class="hint" id="err-kb-points"></div></div>
+      <div class="field"><label>必备章节</label><input id="kb-sections" placeholder="请输入必备章节，多个用顿号分隔"></div>
+      <div class="field"><label>必备术语</label><input id="kb-terms" placeholder="请输入必备术语，多个用顿号分隔"></div>
+      <div class="field"><label>禁用术语</label><input id="kb-forbidden" placeholder="请输入禁用术语，多个用顿号分隔"></div>
+      <div class="field"><label>适用文档类型</label><input id="kb-types" placeholder="请输入适用文档类型，多个用顿号分隔"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="form-cancel" type="button">取消</button>
+      <button class="btn" id="form-save" type="button">确定</button>
+    </div>
+  </div>
+</div>
+<div class="modal-mask" id="confirm-mask">
+  <div class="modal narrow">
+    <div class="modal-head">
+      <h3 id="confirm-title">确认删除？</h3>
+    </div>
+    <p id="confirm-text" class="muted"></p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="confirm-cancel" type="button">取消</button>
+      <button class="btn" id="confirm-ok" type="button">确定</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const STATUS_META = {
+  fresh:{ label:'新鲜', cls:'st-fresh' },
+  review:{ label:'待更新', cls:'st-review' },
+  stale:{ label:'过期', cls:'st-stale' },
+  gap:{ label:'缺口', cls:'st-gap' }
+};
+const SUGGEST_META = {
+  supplement:{ label:'补章节' }, update:{ label:'更新' }, unify:{ label:'统一术语' }, link:{ label:'补关联' }
+};
+let workspace = { docs:[], kb:[], history:[], lastScanAt:'' };
+let modalDocId = '';
+let formMode = 'doc';
+let editingKbId = '';
+let confirmHandler = null;
+function $(id){ return document.getElementById(id); }
+function appUrl(path){ return new URL(path, document.baseURI).href; }
+function escapeHtml(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.style.display='block'; setTimeout(()=>t.style.display='none',1800); }
+function splitList(s){ return String(s||'').split(/[、,，]/).map(x=>x.trim()).filter(Boolean); }
+function kbById(id){ return (workspace.kb||[]).find(k=>k.id===id); }
+function docById(id){ return (workspace.docs||[]).find(d=>d.id===id); }
+async function request(path, options){
+  const response = await fetch(appUrl(path), options);
+  let payload = {};
+  try{ payload = await response.json(); }catch(e){}
+  if(!response.ok || (payload.code && payload.code !== 0)) throw new Error(payload.message || ('HTTP '+response.status));
+  return payload.data !== undefined ? payload.data : payload;
+}
+function switchView(name){
+  document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.view===name));
+  document.querySelectorAll('.view').forEach(view => view.classList.toggle('active', view.id==='view-'+name));
+}
+function openSuggestions(){
+  const rows=[];
+  (workspace.docs||[]).forEach(doc => (doc.suggestions||[]).forEach(sug => rows.push({doc, sug})));
+  return rows;
+}
+function renderStats(){
+  const docs = workspace.docs || [];
+  const kb = workspace.kb || [];
+  const linked = docs.filter(d => (d.kb||[]).length).length;
+  const cover = docs.length ? Math.round(linked * 100 / docs.length) + '%' : '0%';
+  $('stats').innerHTML = `
+    <div class="stat"><div class="num">${docs.length}</div><div class="lbl">文档总数</div></div>
+    <div class="stat"><div class="num">${docs.filter(d=>d.status!=='fresh').length}</div><div class="lbl">待优化文档</div></div>
+    <div class="stat"><div class="num">${cover}</div><div class="lbl">关联覆盖率</div></div>
+    <div class="stat"><div class="num">${openSuggestions().length}</div><div class="lbl">待处理建议</div></div>
+    <div class="stat"><div class="num">${kb.length}</div><div class="lbl">知识条目</div></div>`;
+}
+function renderQueue(){
+  $('scan-meta').textContent = workspace.lastScanAt ? ('最近扫描：' + workspace.lastScanAt) : '尚未扫描';
+  $('queue').innerHTML = openSuggestions().map(({doc,sug})=>`
+    <div class="queue-item">
+      <div>
+        <div class="q-title">${escapeHtml(doc.title)} · ${escapeHtml(sug.title)}<span class="tag">${(SUGGEST_META[sug.type]||{}).label||'建议'}</span></div>
+        <div class="q-desc">${escapeHtml(sug.desc)}</div>
+      </div>
+      <button class="btn small" data-open="${escapeHtml(doc.id)}" type="button">查看文档</button>
+    </div>`).join('') || '<div class="empty">当前没有待处理建议。可先扫描知识库。</div>';
+}
+function filteredDocs(){
+  const q=$('doc-search').value.trim();
+  const fs=$('f-status').value, ft=$('f-type').value;
+  return (workspace.docs||[]).filter(d=>(!q||String(d.title).includes(q))&&(!fs||d.status===fs)&&(!ft||d.type===ft));
+}
+function renderDocs(){
+  const list=filteredDocs();
+  $('count-badge').textContent='文档 '+list.length;
+  $('doc-list').innerHTML = list.map(d=>{
+    const st=STATUS_META[d.status]||STATUS_META.review;
+    const open=(d.suggestions||[]).length;
+    return `<button class="card" data-id="${escapeHtml(d.id)}" type="button">
+      <div class="doc-top"><div class="doc-title">${escapeHtml(d.title)}</div><span class="st ${st.cls}">${st.label}</span></div>
+      <div class="doc-desc">${escapeHtml(d.desc||'')}</div>
+      <div class="doc-meta">
+        <span class="badge type">${escapeHtml(d.type||'')}</span>
+        <span class="badge">${(d.kb||[]).length} 条关联知识</span>
+        <span class="badge">${open} 条待处理建议</span>
+        <span class="badge">更新于 ${escapeHtml(d.updatedAt||'')}</span>
+      </div>
+    </button>`;
+  }).join('') || '<div class="empty">无匹配文档。</div>';
+}
+function filteredKB(){
+  const q=$('kb-search').value.trim();
+  const cat=$('kb-cat-filter').value;
+  return (workspace.kb||[]).filter(k=>(!q||String(k.title).includes(q))&&(!cat||k.cat===cat));
+}
+function renderKB(){
+  $('kb-list').innerHTML = filteredKB().map(k=>`
+    <div class="kb-item">
+      <div class="kb-title">${escapeHtml(k.id)} · ${escapeHtml(k.title)}</div>
+      <div class="kb-points">${escapeHtml(k.points||'')}</div>
+      <div class="kb-rule">必备章节：${escapeHtml((k.requiredSections||[]).join('、')||'无')} ｜ 必备术语：${escapeHtml((k.requiredTerms||[]).join('、')||'无')} ｜ 禁用术语：${escapeHtml((k.forbiddenTerms||[]).join('、')||'无')}</div>
+      <div class="kb-cat" style="margin-top:8px"><span class="badge type">${escapeHtml(k.cat||'')}</span></div>
+      <div class="kb-actions">
+        <button class="btn ghost small" data-edit-kb="${escapeHtml(k.id)}" type="button">编辑</button>
+        <button class="btn danger small" data-del-kb="${escapeHtml(k.id)}" type="button">删除</button>
+      </div>
+    </div>`).join('') || '<div class="empty">无匹配知识条目。</div>';
+}
+function renderHistory(){
+  $('history-list').innerHTML = (workspace.history||[]).map(h=>`
+    <div class="history-item"><div>${escapeHtml(h.action)} · ${escapeHtml(h.detail)}</div><div class="h-meta">${escapeHtml(h.at)}</div></div>`).join('') || '<div class="empty">暂无更新记录。</div>';
+}
+function renderAll(){
+  renderStats(); renderQueue(); renderDocs(); renderKB(); renderHistory();
+  if(modalDocId) fillDocModal(modalDocId);
+}
+function fillDocModal(id){
+  const d=docById(id); if(!d) return;
+  modalDocId=id;
+  const st=STATUS_META[d.status]||STATUS_META.review;
+  $('modal-title').textContent=d.title;
+  $('modal-meta').innerHTML=`<span class="badge type">${escapeHtml(d.type||'')}</span><span class="st ${st.cls}">${st.label}</span><span class="badge">${escapeHtml(d.owner||'')}</span><span class="badge">更新于 ${escapeHtml(d.updatedAt||'')}</span>`;
+  $('modal-body').textContent=d.body||'';
+  $('modal-kb').innerHTML=(d.kb||[]).map(k=>{
+    const e=kbById(k);
+    return e?`<div class="kb-item" style="margin-bottom:10px"><div class="kb-title">${escapeHtml(e.id)} · ${escapeHtml(e.title)}</div><div class="kb-points">${escapeHtml(e.points||'')}</div></div>`:'';
+  }).join('') || '<div class="empty">暂无关联知识。</div>';
+  $('modal-suggest').innerHTML=(d.suggestions||[]).map((s,i)=>`
+    <div class="suggest">
+      <div class="s-body">
+        <div class="s-title">${escapeHtml(s.title)}<span class="tag">${(SUGGEST_META[s.type]||{}).label||'建议'}</span></div>
+        <div class="s-desc">${escapeHtml(s.desc||'')}</div>
+        <div class="s-src">${s.kbId?('依据 '+s.kbId):'依据时效规则'}</div>
+      </div>
+      <button class="btn small" data-adopt="${i}" type="button">采纳并更新</button>
+    </div>`).join('') || '<div class="empty">暂无优化建议。</div>';
+}
+function openDoc(id){ fillDocModal(id); $('doc-mask').classList.add('open'); }
+function closeDoc(){ $('doc-mask').classList.remove('open'); modalDocId=''; }
+function clearHints(){ document.querySelectorAll('.hint').forEach(n=>n.textContent=''); }
+function openForm(mode, kbId){
+  formMode=mode; editingKbId=kbId||''; clearHints();
+  $('form-doc').hidden = mode!=='doc';
+  $('form-kb').hidden = mode==='doc';
+  if(mode==='doc'){
+    $('form-title').textContent='新增文档';
+    $('doc-title').value=''; $('doc-type').value=''; $('doc-desc').value=''; $('doc-body').value='';
+    $('doc-kb-checks').innerHTML=(workspace.kb||[]).map(k=>`<label><input type="checkbox" value="${escapeHtml(k.id)}"> ${escapeHtml(k.id)} · ${escapeHtml(k.title)}</label>`).join('');
+  }else{
+    const k=kbId?kbById(kbId):null;
+    $('form-title').textContent=k?'编辑知识条目':'新增知识条目';
+    $('kb-title').value=k?k.title:'';
+    $('kb-cat').value=k?k.cat:'';
+    $('kb-points').value=k?k.points:'';
+    $('kb-sections').value=k?(k.requiredSections||[]).join('、'):'';
+    $('kb-terms').value=k?(k.requiredTerms||[]).join('、'):'';
+    $('kb-forbidden').value=k?(k.forbiddenTerms||[]).join('、'):'';
+    $('kb-types').value=k?(k.appliesToTypes||[]).join('、'):'';
+  }
+  $('form-mask').classList.add('open');
+}
+function closeForm(){ $('form-mask').classList.remove('open'); }
+async function saveForm(){
+  clearHints();
+  if(formMode==='doc'){
+    const title=$('doc-title').value.trim(), type=$('doc-type').value, desc=$('doc-desc').value.trim(), body=$('doc-body').value.trim();
+    let ok=true;
+    if(!title){ $('err-doc-title').textContent='文档名称不能为空'; ok=false; }
+    if(!type){ $('err-doc-type').textContent='请选择类型'; ok=false; }
+    if(!desc){ $('err-doc-desc').textContent='摘要不能为空'; ok=false; }
+    if(!body){ $('err-doc-body').textContent='正文不能为空'; ok=false; }
+    if(!ok) return;
+    const kb=[...$('doc-kb-checks').querySelectorAll('input:checked')].map(n=>n.value);
+    workspace = await request('../api/dockb/docs', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ title, type, desc, body, kb }) });
+    closeForm(); renderAll(); toast('文档已保存');
+  }else{
+    const title=$('kb-title').value.trim(), cat=$('kb-cat').value, points=$('kb-points').value.trim();
+    let ok=true;
+    if(!title){ $('err-kb-title').textContent='知识标题不能为空'; ok=false; }
+    if(!cat){ $('err-kb-cat').textContent='请选择分类'; ok=false; }
+    if(!points){ $('err-kb-points').textContent='要点不能为空'; ok=false; }
+    if(!ok) return;
+    const payload={
+      id: editingKbId, cat, title, points,
+      requiredSections:splitList($('kb-sections').value),
+      requiredTerms:splitList($('kb-terms').value),
+      forbiddenTerms:splitList($('kb-forbidden').value),
+      appliesToTypes:splitList($('kb-types').value)
+    };
+    workspace = await request(editingKbId ? '../api/dockb/kb/update' : '../api/dockb/kb', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    closeForm(); renderAll(); toast(editingKbId?'知识条目已更新':'知识条目已入库');
+  }
+}
+function openConfirm(title, text, handler){
+  $('confirm-title').textContent=title;
+  $('confirm-text').textContent=text;
+  confirmHandler=handler;
+  $('confirm-mask').classList.add('open');
+}
+function closeConfirm(){ $('confirm-mask').classList.remove('open'); confirmHandler=null; }
+async function reload(){
+  workspace = await request('../api/dockb/workspace');
+  renderAll();
+}
+document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', ()=>switchView(btn.dataset.view)));
+$('btn-scan').addEventListener('click', async ()=>{ workspace = await request('../api/dockb/scan', {method:'POST'}); renderAll(); toast('已按知识库完成扫描'); });
+$('queue').addEventListener('click', e=>{ const btn=e.target.closest('[data-open]'); if(btn) openDoc(btn.dataset.open); });
+$('doc-list').addEventListener('click', e=>{ const card=e.target.closest('.card'); if(card) openDoc(card.dataset.id); });
+$('doc-search').addEventListener('input', renderDocs);
+$('f-status').addEventListener('change', renderDocs);
+$('f-type').addEventListener('change', renderDocs);
+$('btn-reset-docs').addEventListener('click', ()=>{ $('doc-search').value=''; $('f-status').value=''; $('f-type').value=''; renderDocs(); });
+$('btn-add-doc').addEventListener('click', ()=>openForm('doc'));
+$('kb-search').addEventListener('input', renderKB);
+$('kb-cat-filter').addEventListener('change', renderKB);
+$('btn-reset-kb').addEventListener('click', ()=>{ $('kb-search').value=''; $('kb-cat-filter').value=''; renderKB(); });
+$('btn-add-kb').addEventListener('click', ()=>openForm('kb'));
+$('kb-list').addEventListener('click', e=>{
+  const edit=e.target.closest('[data-edit-kb]');
+  const del=e.target.closest('[data-del-kb]');
+  if(edit) openForm('kb', edit.dataset.editKb);
+  if(del){
+    const k=kbById(del.dataset.delKb);
+    openConfirm('确认删除？', '确认删除「'+(k&&k.title||'')+'」吗？删除后不可恢复。', async ()=>{
+      workspace = await request('../api/dockb/kb/delete', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ id: del.dataset.delKb }) });
+      renderAll(); toast('删除成功');
+    });
+  }
+});
+$('modal-suggest').addEventListener('click', async e=>{
+  const btn=e.target.closest('[data-adopt]'); if(!btn) return;
+  const d=docById(modalDocId); const sug=(d.suggestions||[])[+btn.dataset.adopt]; if(!sug) return;
+  workspace = await request('../api/dockb/adopt', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ docId: d.id, title: sug.title }) });
+  renderAll(); toast('已采纳建议并更新文档');
+});
+$('doc-close').addEventListener('click', closeDoc);
+$('form-close').addEventListener('click', closeForm);
+$('form-cancel').addEventListener('click', closeForm);
+$('form-save').addEventListener('click', ()=>saveForm().catch(err=>toast(err.message||'保存失败')));
+$('confirm-cancel').addEventListener('click', closeConfirm);
+$('confirm-ok').addEventListener('click', ()=>{ const fn=confirmHandler; closeConfirm(); if(fn) fn(); });
+reload().catch(err => { $('scan-meta').textContent = err.message || '研发应用加载失败'; });
+</script>
+</body>
+</html>
