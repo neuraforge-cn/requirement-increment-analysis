@@ -7,24 +7,24 @@
       "name": "Logo 自动生成软件",
       "category": "品牌设计",
       "owner": "产品组",
-      "status": "prototype",
+      "status": "developing",
       "desc": "输入品牌名与关键词，规则化生成多套候选 Logo，支持深浅背景预览与 SVG 下载的原型。",
       "prototype": "projects/logo-generator/prototype/index.html",
-      "app": "",
+      "app": "projects/logo-generator/develop/index.html",
       "techSelection": {
         "architecture": "static",
         "frontend": "native-js",
         "serverStack": "",
         "note": "",
-        "selectedAt": "2026-12-20"
+        "selectedAt": "2026-12-21"
       },
-      "startedAt": "",
+      "startedAt": "2026-12-21",
       "baselineCommit": "d36639aaf64c6c33d75c9ac4a68303cbc1f421f",
-      "updatedAt": "2026-12-20",
+      "updatedAt": "2026-12-21",
       "devStrategy": {
-        "dailyRounds": 0,
-        "mode": "manual",
-        "updatedAt": ""
+        "dailyRounds": 3,
+        "mode": "auto",
+        "updatedAt": "2026-12-21"
       },
       "releases": []
     },
