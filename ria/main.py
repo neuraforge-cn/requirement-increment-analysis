@@ -20,7 +20,7 @@ from ria.develop import (
     start_development,
     tech_catalog,
 )
-from ria.publish import publish_after_start_dev, publish_ready, publish_workspace
+from ria.publish import publish_after_close_version, publish_after_start_dev, publish_ready, publish_workspace
 from ria.service import bootstrap, register_increment, write_manual_document
 from ria.store import ROOT, StoreError, prototype_file, read_json
 
@@ -102,6 +102,10 @@ def _publish_in_background(note: str, project_key: str = "") -> None:
         return
 
 
+def _publish_close_version(project_key: str, version: str) -> None:
+    publish_after_close_version(project_key, version)
+
+
 def _attach_publish(result: dict[str, Any], note: str, project_key: str) -> dict[str, Any]:
     if publish_ready():
         threading.Thread(
@@ -157,7 +161,16 @@ def api_close_version(project_key: str) -> JSONResponse:
     try:
         result = close_version(project_key)
         version = str((result.get("release") or {}).get("version") or "")
-        return _ok(_attach_publish(result, f"{project_key} 版本结项 {version} 后发版", project_key))
+        if publish_ready():
+            threading.Thread(
+                target=_publish_close_version,
+                args=(project_key, version),
+                daemon=True,
+            ).start()
+            result["publish"] = {"ok": False, "pending": True, "message": "正在发版"}
+        else:
+            result["publish"] = {"ok": False, "message": "未配置发版凭证"}
+        return _ok(result)
     except StoreError as exc:
         return _from_store(exc)
     except Exception:

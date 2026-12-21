@@ -152,26 +152,51 @@ def _should_skip(path) -> bool:
     return path.suffix.lower() in SKIP_SUFFIX
 
 
-def pack_workspace() -> bytes:
+def _write_archive_file(archive: zipfile.ZipFile, file_path: Path, arcname: str) -> None:
+    try:
+        archive.write(file_path, arcname)
+    except OSError:
+        archive.writestr(arcname, file_path.read_bytes())
+
+
+def release_pack_paths(project_key: str, version: str) -> list[str]:
+    """Return archive file paths that must be present in the publish zip."""
+    base = ROOT / "projects" / project_key / "releases" / version
+    if not base.is_dir():
+        raise StoreError("归档文件尚未生成", 404)
+    paths = [
+        file_path.relative_to(ROOT).as_posix()
+        for file_path in sorted(base.rglob("*"))
+        if file_path.is_file()
+    ]
+    if f"projects/{project_key}/releases/{version}/index.html" not in paths:
+        raise StoreError("归档文件尚未生成", 404)
+    return paths
+
+
+def pack_workspace(required_paths: list[str] | None = None) -> bytes:
     """Build a deploy zip from the current workspace files."""
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for name in INCLUDE:
             source = ROOT / name
             if source.is_file():
-                archive.write(source, name)
+                _write_archive_file(archive, source, name)
                 continue
             if not source.exists():
                 continue
             for file_path in source.rglob("*"):
                 relative = file_path.relative_to(ROOT)
                 if file_path.is_file() and not _should_skip(relative) and file_path.name not in SKIP_NAMES:
-                    archive.write(file_path, relative.as_posix())
+                    _write_archive_file(archive, file_path, relative.as_posix())
     payload = buffer.getvalue()
     with zipfile.ZipFile(io.BytesIO(payload)) as archive:
-        names = archive.namelist()
+        names = set(archive.namelist())
     if "app.json" not in names:
         raise StoreError("发布包缺少 app.json", 500)
+    missing = [path for path in required_paths or [] if path not in names]
+    if missing:
+        raise StoreError("发布包缺少归档文件", 500)
     return payload
 
 
@@ -297,13 +322,13 @@ def _publish_with_url(note: str, token: str, meta: dict[str, str], archive: byte
     return parsed
 
 
-def publish_workspace(note: str) -> dict[str, Any]:
+def publish_workspace(note: str, required_paths: list[str] | None = None) -> dict[str, Any]:
     """Publish the current workspace through MCP deploy_web_project."""
     token = mcp_token()
     if not token:
         raise StoreError("未配置发版凭证", 503)
     meta = _publish_meta()
-    archive = pack_workspace()
+    archive = pack_workspace(required_paths)
     parsed: dict[str, Any] = {}
     last_error: Exception | None = None
     for mcp_url in _mcp_urls(meta):
@@ -351,6 +376,19 @@ def publish_after_start_dev(project_key: str) -> dict[str, Any]:
     try:
         result = publish_workspace(f"{project_key} 启动研发后发版")
         result["message"] = "已完成发版"
+        return result
+    except StoreError as exc:
+        return {"ok": False, "message": str(exc)}
+
+
+def publish_after_close_version(project_key: str, version: str) -> dict[str, Any]:
+    """Publish once after a version close so archive files are committed."""
+    try:
+        required = release_pack_paths(project_key, version)
+        required.append("data/projects.json")
+        result = publish_workspace(f"{project_key} 版本结项 {version} 后发版", required)
+        result["message"] = "已完成发版"
+        result["version"] = version
         return result
     except StoreError as exc:
         return {"ok": False, "message": str(exc)}

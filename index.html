@@ -1174,21 +1174,41 @@ async function saveDevStrategy(){
     showToast(err.message || '研发策略保存失败');
   }
 }
+async function waitProjectRelease(projectKey, version){
+  for(let i=0;i<20;i++){
+    try{
+      await loadServerData();
+      const current = projectByKey(projectKey);
+      const releases = Array.isArray(current && current.releases) ? current.releases : [];
+      if(releases.some(item => item.version === version)) return true;
+    }catch(e){}
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+  return false;
+}
 async function closeProjectVersion(projectKey){
   const project = projectByKey(projectKey);
   const nextVersion = 'V' + (((project.releases || []).length) + 1);
-  if(!confirm('确认将当前研发文件归档为 ' + nextVersion + '？归档后该版本代码不允许变更，当前研发代码仍可继续迭代。')) return;
-  showToast((project.name || projectKey) + ' 正在版本结项');
+  if(!confirm('确认将当前研发文件归档为 ' + nextVersion + '？归档后该版本代码不允许变更，当前研发代码仍可继续迭代。结项后会立即发版，把归档文件提交到仓库。')) return;
+  showToast((project.name || projectKey) + ' 正在版本结项并发版');
   try{
     const r = await fetch(appUrl('api/projects/'+projectKey+'/close-version'), {method:'POST'});
     let j={}; try{ j=await r.json(); }catch(e){}
     if(!r.ok || j.code!==0) throw new Error(j.message || ('HTTP '+r.status));
     await loadServerData();
     refreshAll();
-    const version = j.data && j.data.release && j.data.release.version;
-    showToast((project.name || projectKey) + ' 已归档 ' + (version || nextVersion) + '，当前研发代码可继续迭代');
+    const version = (j.data && j.data.release && j.data.release.version) || nextVersion;
+    const publish = j.data && j.data.publish;
+    if(publish && publish.ok) showToast((project.name || projectKey) + ' 已归档 ' + version + ' 并完成发版');
+    else if(publish && publish.pending){
+      showToast((project.name || projectKey) + ' 已归档 ' + version + '，正在发版');
+      await waitProjectRelease(projectKey, version);
+      refreshAll();
+    }else showToast((project.name || projectKey) + ' 已归档 ' + version + '，发版未完成：' + ((publish && publish.message) || '请稍后重试发版'));
   }catch(err){
-    showToast(err.message || '版本结项失败');
+    const archived = await waitProjectRelease(projectKey, nextVersion);
+    refreshAll();
+    showToast(archived ? ((project.name || projectKey) + ' 已归档，请确认发版结果') : (err.message || '版本结项失败'));
   }
 }
 function bindProjectCards(){
