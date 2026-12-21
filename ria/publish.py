@@ -44,6 +44,7 @@ DEFAULT_MCP_URL = "http://8.145.62.249:9410/mcp"
 LOCAL_MCP_URL = "http://127.0.0.1:9410/mcp"
 DEFAULT_PROJECT = "requirement-increment-analysis"
 DEFAULT_GIT_URL = "https://github.com/neuraforge-cn/requirement-increment-analysis.git"
+SERVICE_DESCRIPTION = "多项目管理自动化研发平台"
 
 
 def _normalize_token(raw: str) -> str:
@@ -312,7 +313,7 @@ def _publish_with_url(note: str, token: str, meta: dict[str, str], archive: byte
                 "archive_base64": base64.b64encode(archive).decode("ascii"),
                 "branch": meta["branch"],
                 "git_url": meta["git_url"],
-                "description": "需求管理与原型设计",
+                "description": SERVICE_DESCRIPTION,
                 "note": note,
             },
         },

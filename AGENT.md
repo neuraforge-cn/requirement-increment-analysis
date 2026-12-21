@@ -200,6 +200,7 @@ requirement-increment-analysis/
 - 调 `deploy_web_project` 覆盖发布 Python 工程；**不执行 `git push`**。
 - zip 根目录必须包含 `app.json`，`runtime` 为 `python`，且不要打包 `.venv`。
 - 工程已有分支和 Git 地址时，必须同时传入 `branch`（当前本地分支）和 `git_url`（`origin` 仓库地址）。
+- `description` 固定为 `多项目管理自动化研发平台`，不要改成当次变更摘要。`note` 才写本次发布说明。
 
 ### 步骤 8.5 · 发布后检查本地分支并自动同步（必做）
 发布成功后，服务端可能向当前分支写入新提交，本地分支会落后。必须立即检查并在落后时自动同步：
@@ -245,7 +246,7 @@ requirement-increment-analysis/
 - `archive_base64`：站点 zip 的 Base64 字符串。
 - `branch`：当前本地分支，例如 `feature/app-development`。工程已有该信息时必须传入。
 - `git_url`：当前仓库地址，例如 `https://github.com/neuraforge-cn/requirement-increment-analysis.git`。工程已有该信息时必须传入。
-- `description`：站点一句话描述；`note`：本次发布说明（变更摘要）。
+- `description`：固定为 `多项目管理自动化研发平台`；`note`：本次发布说明（变更摘要）。
 
 ### 5.1 REST 写接口 `/mcp/json`
 
@@ -317,7 +318,7 @@ zip -r requirement-increment-analysis.zip \
   "archive_base64": "<zip 的 Base64>",
   "branch": "<当前本地分支>",
   "git_url": "https://github.com/neuraforge-cn/requirement-increment-analysis.git",
-  "description": "需求管理与原型设计",
+  "description": "多项目管理自动化研发平台",
   "note": "<本次变更摘要>"
 }
 ```
