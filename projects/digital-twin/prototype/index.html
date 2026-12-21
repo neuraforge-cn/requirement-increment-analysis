@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>数字孪生 · 园区监测原型</title>
+<style>
+  :root{
+    --bg:#0f1620; --panel:#17212e; --panel-2:#1e2a3a; --line:#2c3a4d;
+    --text:#e6edf3; --muted:#9db1c5; --accent:#2dd4bf; --accent-2:#38bdf8;
+    --warn:#f59e0b; --danger:#ef4444; --ok:#34d399; --chip:#223044; --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:14px}
+  a{color:var(--accent-2);text-decoration:none}
+  .wrap{max-width:1440px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);padding:22px 0 16px;background:linear-gradient(135deg,#142234 0%,#0f1620 60%)}
+  .top-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .kicker{color:var(--accent);font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:24px}
+  .subtitle{color:var(--muted);margin-top:6px;max-width:820px}
+  .back{font-size:13px}
+  nav.tabs{border-bottom:1px solid var(--line);background:#121b26;position:sticky;top:0;z-index:20}
+  .tab-list{display:flex;gap:4px;flex-wrap:wrap}
+  .tab-btn{background:none;border:0;color:var(--muted);padding:12px 16px;font-size:14px;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+  main{padding:18px 0 48px}
+  .view{display:none}
+  .view.active{display:block}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .stat .num{font-size:24px;font-weight:700}
+  .stat .lbl{color:var(--muted);font-size:12px;margin-top:4px}
+  .layout{display:grid;grid-template-columns:280px 1fr 300px;gap:14px;min-height:620px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .panel h3{font-size:14px;margin-bottom:10px}
+  .muted{color:var(--muted);font-size:12px}
+  .scene{position:relative;background:#0b1220;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;min-height:620px}
+  #park-canvas{display:block;width:100%;height:620px;cursor:grab}
+  #park-canvas.dragging{cursor:grabbing}
+  .hint-bar{position:absolute;left:12px;bottom:12px;background:rgba(15,22,32,.82);border:1px solid var(--line);border-radius:8px;padding:6px 10px;color:var(--muted);font-size:12px}
+  .list{display:flex;flex-direction:column;gap:8px;max-height:540px;overflow:auto}
+  .item{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px;cursor:pointer}
+  .item.active,.item:hover{border-color:var(--accent)}
+  .item b{display:block;font-size:13px}
+  .badge{display:inline-flex;align-items:center;font-size:11px;padding:1px 8px;border-radius:8px;background:var(--chip);color:var(--muted)}
+  .badge.ok{color:var(--ok)} .badge.warn{color:var(--warn)} .badge.danger{color:var(--danger)}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .field label{font-size:12px;color:var(--muted)}
+  .field input,.field select,.field textarea{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:13px}
+  .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px}
+  .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+  .btn.danger{background:rgba(239,68,68,.15);color:var(--danger)}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .empty{color:var(--muted);text-align:center;padding:24px 0}
+  .bar-row{display:grid;grid-template-columns:88px 1fr 42px;gap:8px;align-items:center;margin:8px 0}
+  .bar-track{background:var(--panel-2);border-radius:8px;height:10px;overflow:hidden}
+  .bar-fill{height:100%;background:var(--accent-2)}
+  #trend{width:100%;height:180px;background:var(--panel-2);border-radius:10px}
+  .toast{position:fixed;right:18px;bottom:18px;display:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;z-index:40}
+  .toast.show{display:block}
+  @media (max-width:1100px){
+    .layout,.grid2{grid-template-columns:1fr}
+    #park-canvas{height:460px}
+    .scene{min-height:460px}
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-row">
+    <div>
+      <div class="kicker">业务项目原型 · digital-twin</div>
+      <h1>数字孪生 · 园区模型与监测</h1>
+      <p class="subtitle">导入园区级模型，在三维场景中挂载设备，并对运行状态、告警和分区指标做监测分析。本页为静态原型，数据保存在浏览器本地。</p>
+    </div>
+    <a class="back" href="/">← 返回需求增量管理台</a>
+  </div>
+</header>
+<nav class="tabs">
+  <div class="wrap tab-list">
+    <button class="tab-btn active" data-view="scene" type="button">三维园区</button>
+    <button class="tab-btn" data-view="import" type="button">模型导入</button>
+    <button class="tab-btn" data-view="mount" type="button">设备挂载</button>
+    <button class="tab-btn" data-view="monitor" type="button">监测分析</button>
+  </div>
+</nav>
+<main class="wrap">
+  <div class="stats" id="stats"></div>
+
+  <section class="view active" id="view-scene">
+    <div class="layout">
+      <aside class="panel">
+        <h3>园区对象</h3>
+        <div class="list" id="scene-tree"></div>
+      </aside>
+      <div class="scene">
+        <canvas id="park-canvas"></canvas>
+        <div class="hint-bar" id="scene-hint">拖拽旋转，滚轮缩放。点击建筑或设备查看详情。</div>
+      </div>
+      <aside class="panel">
+        <h3>选中对象</h3>
+        <div id="selection-detail" class="muted">尚未选中对象。</div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="view" id="view-import">
+    <div class="grid2">
+      <div class="panel">
+        <h3>导入园区模型</h3>
+        <p class="muted" style="margin-bottom:12px">支持园区 JSON 模型包，以及简化 OBJ 网格。导入后会替换当前园区建筑，并保留已挂载设备。</p>
+        <div class="field">
+          <label for="file-model">选择模型文件</label>
+          <input id="file-model" type="file" accept=".json,.obj,application/json,text/plain">
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-import" type="button">导入模型</button>
+          <button class="btn ghost" id="btn-sample" type="button">下载示例 JSON</button>
+          <button class="btn ghost" id="btn-reset-park" type="button">恢复默认园区</button>
+        </div>
+        <p class="muted" id="import-status" style="margin-top:12px">当前使用内置示范园区模型。</p>
+      </div>
+      <div class="panel">
+        <h3>已导入模型</h3>
+        <div id="model-meta" class="muted">尚未导入外部模型。</div>
+        <div class="list" id="building-list" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-mount">
+    <div class="grid2">
+      <div class="panel">
+        <h3>挂载设备</h3>
+        <div class="field"><label for="dev-name">设备名称</label><input id="dev-name" placeholder="请输入设备名称"></div>
+        <div class="field">
+          <label for="dev-type">设备类型</label>
+          <select id="dev-type">
+            <option value="camera">摄像头</option>
+            <option value="sensor">温湿度传感器</option>
+            <option value="meter">电表</option>
+            <option value="access">门禁</option>
+            <option value="smoke">烟感</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="dev-building">挂载建筑</label>
+          <select id="dev-building"></select>
+        </div>
+        <div class="row">
+          <button class="btn" id="btn-mount" type="button">挂载到所选建筑</button>
+          <button class="btn ghost" id="btn-mount-pick" type="button">在三维中点选挂载</button>
+        </div>
+        <p class="muted" id="mount-hint" style="margin-top:12px">可直接挂到建筑，也可先点选三维场景中的建筑再挂载。</p>
+      </div>
+      <div class="panel">
+        <h3>已挂载设备</h3>
+        <div class="list" id="device-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="view" id="view-monitor">
+    <div class="grid2">
+      <div class="panel">
+        <h3>分区监测</h3>
+        <div id="zone-bars"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn" id="btn-analyze" type="button">重新分析</button>
+          <button class="btn ghost" id="btn-refresh-metrics" type="button">刷新监测值</button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>告警与分析结论</h3>
+        <div class="list" id="alert-list"></div>
+        <p class="muted" id="analysis-summary" style="margin-top:12px"></p>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>园区负荷趋势</h3>
+      <canvas id="trend"></canvas>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+const STORE_KEY = 'digital-twin-park-v1';
+const TYPE_META = {
+  camera:{label:'摄像头', color:'#38bdf8'},
+  sensor:{label:'温湿度传感器', color:'#2dd4bf'},
+  meter:{label:'电表', color:'#f59e0b'},
+  access:{label:'门禁', color:'#a78bfa'},
+  smoke:{label:'烟感', color:'#f87171'}
+};
+const DEFAULT_PARK = {
+  name:'示范园区',
+  source:'内置示范模型',
+  buildings:[
+    {id:'B1', name:'研发楼', zone:'东区', x:-22, z:-12, w:16, d:12, h:20, color:'#3b82f6'},
+    {id:'B2', name:'综合楼', zone:'东区', x:8, z:-14, w:14, d:12, h:16, color:'#22c55e'},
+    {id:'B3', name:'仓储中心', zone:'西区', x:-18, z:14, w:20, d:12, h:10, color:'#f59e0b'},
+    {id:'B4', name:'能源站', zone:'西区', x:14, z:16, w:12, d:10, h:8, color:'#ef4444'}
+  ],
+  devices:[
+    {id:'D1', name:'研发楼东侧摄像', type:'camera', buildingId:'B1', x:-14, y:8, z:-12, status:'online', metric:0},
+    {id:'D2', name:'综合楼温湿度', type:'sensor', buildingId:'B2', x:8, y:16, z:-14, status:'online', metric:24.6},
+    {id:'D3', name:'仓储电表', type:'meter', buildingId:'B3', x:-18, y:10, z:14, status:'alarm', metric:86},
+    {id:'D4', name:'能源站烟感', type:'smoke', buildingId:'B4', x:14, y:8, z:16, status:'online', metric:0}
+  ]
+};
+
+let park = loadPark();
+let selected = null;
+let pickMount = false;
+let yaw = 0.7, pitch = 0.55, dist = 62;
+let dragging = false, lastX = 0, lastY = 0;
+let trend = [42, 48, 45, 53, 57, 51, 60, 58];
+
+const canvas = document.getElementById('park-canvas');
+const gl = canvas.getContext('webgl', {antialias:true});
+const toastNode = document.getElementById('toast');
+
+function $(id){ return document.getElementById(id); }
+function typeMeta(type){ return TYPE_META[type] || {label: type || '设备', color:'#94a3b8'}; }
+function toast(msg){
+  toastNode.textContent = msg;
+  toastNode.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(()=>toastNode.classList.remove('show'), 2400);
+}
+function loadPark(){
+  try{
+    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+    if(raw && Array.isArray(raw.buildings) && raw.buildings.length){
+      if(raw.mesh && raw.mesh.p){
+        raw.mesh = {p:new Float32Array(raw.mesh.p), n:new Float32Array(raw.mesh.n), count:raw.mesh.count};
+      }
+      return raw;
+    }
+  }catch(e){}
+  return JSON.parse(JSON.stringify(DEFAULT_PARK));
+}
+function savePark(){
+  const copy = {...park};
+  if(copy.mesh){
+    copy.mesh = {p:Array.from(copy.mesh.p), n:Array.from(copy.mesh.n), count:copy.mesh.count};
+  }
+  localStorage.setItem(STORE_KEY, JSON.stringify(copy));
+}
+function buildingById(id){ return park.buildings.find(b=>b.id===id); }
+function deviceById(id){ return park.devices.find(d=>d.id===id); }
+function nextId(prefix, list){
+  const nums = list.map(x=>Number(String(x.id||'').replace(prefix,''))).filter(n=>Number.isFinite(n));
+  return prefix + String((nums.length?Math.max(...nums):0)+1).padStart(2,'0');
+}
+function switchView(name){
+  document.querySelectorAll('.tab-btn').forEach(btn=>btn.classList.toggle('active', btn.dataset.view===name));
+  document.querySelectorAll('.view').forEach(view=>view.classList.toggle('active', view.id==='view-'+name));
+  if(name==='scene') resizeCanvas();
+  if(name==='monitor') drawTrend();
+}
+function renderStats(){
+  const online = park.devices.filter(d=>d.status==='online').length;
+  const alarm = park.devices.filter(d=>d.status==='alarm').length;
+  $('stats').innerHTML = [
+    ['建筑', park.buildings.length],
+    ['挂载设备', park.devices.length],
+    ['在线设备', online],
+    ['告警设备', alarm],
+    ['当前模型', park.name]
+  ].map(([lbl,num])=>`<div class="stat"><div class="num">${num}</div><div class="lbl">${lbl}</div></div>`).join('');
+}
+function renderTree(){
+  $('scene-tree').innerHTML = park.buildings.map(b=>{
+    const count = park.devices.filter(d=>d.buildingId===b.id).length;
+    return `<div class="item ${selected&&selected.kind==='building'&&selected.id===b.id?'active':''}" data-building="${b.id}"><b>${b.name}</b><span class="muted">${b.zone} · ${count} 台设备</span></div>`;
+  }).join('') + park.devices.map(d=>`<div class="item ${selected&&selected.kind==='device'&&selected.id===d.id?'active':''}" data-device="${d.id}"><b>${d.name}</b><span class="badge ${d.status==='alarm'?'danger':'ok'}">${typeMeta(d.type).label} · ${d.status==='alarm'?'告警':'在线'}</span></div>`).join('');
+}
+function renderSelection(){
+  if(!selected){ $('selection-detail').innerHTML = '尚未选中对象。'; return; }
+  if(selected.kind==='building'){
+    const b = buildingById(selected.id);
+    const devices = park.devices.filter(d=>d.buildingId===b.id);
+    $('selection-detail').innerHTML = `<b>${b.name}</b><p class="muted">${b.zone} · ${b.w}×${b.d}×${b.h} m</p><p>挂载设备 ${devices.length} 台</p>${devices.map(d=>`<div class="muted">${d.name} · ${typeMeta(d.type).label}</div>`).join('')||'<p class="muted">该建筑尚未挂载设备。</p>'}`;
+    return;
+  }
+  const d = deviceById(selected.id);
+  const b = buildingById(d.buildingId);
+  $('selection-detail').innerHTML = `<b>${d.name}</b><p class="muted">${typeMeta(d.type).label} · ${b?b.name:'未绑定建筑'}</p><p>状态：${d.status==='alarm'?'告警':'在线'}</p><p>监测值：${formatMetric(d)}</p><button class="btn danger" id="btn-unmount" type="button">卸载设备</button>`;
+  $('btn-unmount').onclick = ()=>{
+    park.devices = park.devices.filter(x=>x.id!==d.id);
+    selected = null;
+    persistAndRender();
+    toast('已卸载设备');
+  };
+}
+function formatMetric(d){
+  if(d.type==='sensor') return d.metric.toFixed(1)+' ℃';
+  if(d.type==='meter') return d.metric.toFixed(0)+' kW';
+  if(d.type==='smoke') return d.metric ? '烟雾浓度偏高' : '正常';
+  if(d.type==='camera') return d.status==='alarm' ? '画面中断' : '画面正常';
+  return d.status==='alarm' ? '异常开启' : '关闭';
+}
+function renderImport(){
+  $('model-meta').innerHTML = `<b>${park.name}</b><p class="muted">来源：${park.source}</p><p class="muted">建筑 ${park.buildings.length} 栋 · 设备 ${park.devices.length} 台</p>`;
+  $('building-list').innerHTML = park.buildings.map(b=>`<div class="item"><b>${b.name}</b><span class="muted">${b.zone} · 高度 ${b.h} m</span></div>`).join('');
+}
+function fillBuildingSelect(){
+  $('dev-building').innerHTML = park.buildings.map(b=>`<option value="${b.id}">${b.name}</option>`).join('');
+}
+function renderDevices(){
+  $('device-list').innerHTML = park.devices.map(d=>{
+    const b = buildingById(d.buildingId);
+    return `<div class="item" data-device="${d.id}"><b>${d.name}</b><span class="muted">${typeMeta(d.type).label} · ${b?b.name:'未绑定'} · ${formatMetric(d)}</span></div>`;
+  }).join('') || '<div class="empty">还没有挂载设备。</div>';
+}
+function analyze(){
+  const zones = {};
+  park.buildings.forEach(b=>{
+    zones[b.zone] = zones[b.zone] || {load:0, alarm:0, devices:0};
+  });
+  park.devices.forEach(d=>{
+    const b = buildingById(d.buildingId);
+    const zone = b ? b.zone : '未分区';
+    zones[zone] = zones[zone] || {load:0, alarm:0, devices:0};
+    zones[zone].devices += 1;
+    zones[zone].load += d.type==='meter' ? d.metric : (d.status==='alarm'?18:8);
+    if(d.status==='alarm') zones[zone].alarm += 1;
+  });
+  const entries = Object.entries(zones);
+  const max = Math.max(1, ...entries.map(([,v])=>v.load));
+  $('zone-bars').innerHTML = entries.map(([name,v])=>`<div class="bar-row"><div>${name}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.round(v.load/max*100)}%"></div></div><div>${Math.round(v.load)}</div></div>`).join('') || '<div class="empty">暂无分区数据</div>';
+  const alarms = park.devices.filter(d=>d.status==='alarm');
+  $('alert-list').innerHTML = alarms.map(d=>`<div class="item"><b>${d.name}</b><span class="badge danger">${typeMeta(d.type).label} 告警 · ${formatMetric(d)}</span></div>`).join('') || '<div class="empty">当前无告警。</div>';
+  const hot = entries.sort((a,b)=>b[1].load-a[1].load)[0];
+  $('analysis-summary').textContent = hot
+    ? `分析结论：${hot[0]} 负荷最高，告警 ${hot[1].alarm} 项。建议优先复核该分区电表与烟感。`
+    : '分析结论：暂无监测对象。';
+}
+function persistAndRender(){
+  savePark();
+  renderStats();
+  renderTree();
+  renderSelection();
+  renderImport();
+  fillBuildingSelect();
+  renderDevices();
+  analyze();
+  drawScene();
+  drawTrend();
+}
+
+function hexToRgb(hex){
+  const n = hex.replace('#','');
+  return [parseInt(n.slice(0,2),16)/255, parseInt(n.slice(2,4),16)/255, parseInt(n.slice(4,6),16)/255];
+}
+function mat4Identity(){ return [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]; }
+function mat4Multiply(a,b){
+  const o = new Array(16);
+  for(let c=0;c<4;c++) for(let r=0;r<4;r++){
+    o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  }
+  return o;
+}
+function mat4Perspective(fovy, aspect, near, far){
+  const f = 1/Math.tan(fovy/2), nf = 1/(near-far);
+  return [f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0];
+}
+function mat4LookAt(eye, center, up){
+  let zx=eye[0]-center[0], zy=eye[1]-center[1], zz=eye[2]-center[2];
+  let zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
+  let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+  let xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
+  const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+  return [xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*eye[0]+xy*eye[1]+xz*eye[2]), -(yx*eye[0]+yy*eye[1]+yz*eye[2]), -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1];
+}
+function mat4Translate(x,y,z){ const m=mat4Identity(); m[12]=x; m[13]=y; m[14]=z; return m; }
+function mat4Scale(x,y,z){ const m=mat4Identity(); m[0]=x; m[5]=y; m[10]=z; return m; }
+
+const VS = 'attribute vec3 aPos; attribute vec3 aNrm; uniform mat4 uMVP; uniform mat4 uModel; varying vec3 vN; void main(){ vN=mat3(uModel)*aNrm; gl_Position=uMVP*vec4(aPos,1.0);}';
+const FS = 'precision mediump float; varying vec3 vN; uniform vec3 uColor; uniform float uAlpha; void main(){ float l=max(dot(normalize(vN), normalize(vec3(0.4,0.8,0.3))), 0.18); gl_FragColor=vec4(uColor*l, uAlpha);}';
+function compile(type, src){
+  const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+  if(!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader compile failed');
+  return s;
+}
+let program, bufPos, bufNrm, loc;
+function initGL(){
+  if(!gl){ $('scene-hint').textContent = '当前浏览器不支持 WebGL，无法呈现三维园区。'; return; }
+  program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, VS));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, FS));
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'program link failed');
+  loc = {
+    pos: gl.getAttribLocation(program,'aPos'),
+    nrm: gl.getAttribLocation(program,'aNrm'),
+    mvp: gl.getUniformLocation(program,'uMVP'),
+    model: gl.getUniformLocation(program,'uModel'),
+    color: gl.getUniformLocation(program,'uColor'),
+    alpha: gl.getUniformLocation(program,'uAlpha')
+  };
+  bufPos = gl.createBuffer();
+  bufNrm = gl.createBuffer();
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+}
+function boxGeometry(){
+  const p=[], n=[];
+  const faces = [
+    [[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],[0,0,1]],
+    [[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1],[0,0,-1]],
+    [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1],[0,1,0]],
+    [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],[0,-1,0]],
+    [[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1],[1,0,0]],
+    [[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1],[-1,0,0]]
+  ];
+  faces.forEach(f=>{
+    [0,1,2,0,2,3].forEach(i=>{ p.push(...f[i]); n.push(...f[4]); });
+  });
+  return {p:new Float32Array(p), n:new Float32Array(n), count:36};
+}
+const BOX = boxGeometry();
+function drawMesh(geom, model, color, alpha){
+  const proj = mat4Perspective(Math.PI/4, canvas.width/canvas.height, 0.1, 400);
+  const eye = [Math.sin(yaw)*Math.cos(pitch)*dist, Math.sin(pitch)*dist, Math.cos(yaw)*Math.cos(pitch)*dist];
+  const view = mat4LookAt(eye, [0,4,0], [0,1,0]);
+  const mvp = mat4Multiply(proj, mat4Multiply(view, model));
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, geom.p, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(loc.pos);
+  gl.vertexAttribPointer(loc.pos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufNrm);
+  gl.bufferData(gl.ARRAY_BUFFER, geom.n, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(loc.nrm);
+  gl.vertexAttribPointer(loc.nrm, 3, gl.FLOAT, false, 0, 0);
+  gl.uniformMatrix4fv(loc.mvp, false, new Float32Array(mvp));
+  gl.uniformMatrix4fv(loc.model, false, new Float32Array(model));
+  gl.uniform3fv(loc.color, color);
+  gl.uniform1f(loc.alpha, alpha);
+  gl.drawArrays(gl.TRIANGLES, 0, geom.count);
+}
+function resizeCanvas(){
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width*dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height*dpr));
+  if(gl) gl.viewport(0,0,canvas.width,canvas.height);
+  drawScene();
+}
+function drawScene(){
+  if(!gl) return;
+  gl.clearColor(0.05,0.08,0.13,1);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.useProgram(program);
+  drawMesh(BOX, mat4Multiply(mat4Translate(0,-0.2,0), mat4Scale(40,0.2,32)), [0.12,0.18,0.24], 1);
+  park.buildings.forEach(b=>{
+    const active = selected && selected.kind==='building' && selected.id===b.id;
+    const color = hexToRgb(b.color || '#38bdf8');
+    if(active){ color[0]=Math.min(1,color[0]+0.2); color[1]=Math.min(1,color[1]+0.2); }
+    drawMesh(BOX, mat4Multiply(mat4Translate(b.x, b.h/2, b.z), mat4Scale(b.w/2, b.h/2, b.d/2)), color, 0.96);
+  });
+  if(park.mesh){
+    drawMesh(park.mesh, mat4Identity(), [0.45,0.75,0.95], 0.9);
+  }
+  park.devices.forEach(d=>{
+    const active = selected && selected.kind==='device' && selected.id===d.id;
+    const color = d.status==='alarm' ? [0.94,0.27,0.27] : hexToRgb(typeMeta(d.type).color);
+    const s = active ? 0.9 : 0.65;
+    drawMesh(BOX, mat4Multiply(mat4Translate(d.x, d.y, d.z), mat4Scale(s,s,s)), color, 1);
+  });
+}
+function screenRay(ev){
+  const rect = canvas.getBoundingClientRect();
+  const x = ((ev.clientX-rect.left)/rect.width)*2-1;
+  const y = -(((ev.clientY-rect.top)/rect.height)*2-1);
+  return {x,y};
+}
+function hitTest(ev){
+  const ray = screenRay(ev);
+  let best = null, bestScore = 1e9;
+  park.devices.forEach(d=>{
+    const p = projectPoint(d.x,d.y,d.z);
+    const score = Math.hypot(p.x-ray.x, p.y-ray.y);
+    if(score < 0.08 && score < bestScore){ best={kind:'device', id:d.id}; bestScore=score; }
+  });
+  if(best) return best;
+  park.buildings.forEach(b=>{
+    const p = projectPoint(b.x, b.h/2, b.z);
+    const score = Math.hypot(p.x-ray.x, p.y-ray.y);
+    if(score < 0.18 && score < bestScore){ best={kind:'building', id:b.id}; bestScore=score; }
+  });
+  return best;
+}
+function projectPoint(x,y,z){
+  const proj = mat4Perspective(Math.PI/4, canvas.width/canvas.height, 0.1, 400);
+  const eye = [Math.sin(yaw)*Math.cos(pitch)*dist, Math.sin(pitch)*dist, Math.cos(yaw)*Math.cos(pitch)*dist];
+  const view = mat4LookAt(eye, [0,4,0], [0,1,0]);
+  const m = mat4Multiply(proj, view);
+  const cx = m[0]*x + m[4]*y + m[8]*z + m[12];
+  const cy = m[1]*x + m[5]*y + m[9]*z + m[13];
+  const cw = m[3]*x + m[7]*y + m[11]*z + m[15] || 1;
+  return {x:cx/cw, y:cy/cw};
+}
+function mountDevice(buildingId){
+  const name = $('dev-name').value.trim();
+  const type = $('dev-type').value;
+  const building = buildingById(buildingId);
+  if(!name){ toast('请输入设备名称'); return; }
+  if(!building){ toast('请选择挂载建筑'); return; }
+  const device = {
+    id: nextId('D', park.devices),
+    name, type, buildingId: building.id,
+    x: building.x, y: building.h + 1.2, z: building.z,
+    status:'online',
+    metric: type==='sensor' ? 23.5 : type==='meter' ? 36 : 0
+  };
+  park.devices.push(device);
+  selected = {kind:'device', id:device.id};
+  pickMount = false;
+  $('dev-name').value = '';
+  persistAndRender();
+  toast('已挂载到 ' + building.name);
+}
+function parseJsonModel(text){
+  const data = JSON.parse(text);
+  if(!data || !Array.isArray(data.buildings) || !data.buildings.length) throw new Error('JSON 模型缺少 buildings');
+  return {
+    name: data.name || '导入园区',
+    source: 'JSON 模型包',
+    buildings: data.buildings.map((b,i)=>({
+      id: b.id || ('B'+(i+1)),
+      name: b.name || ('建筑'+(i+1)),
+      zone: b.zone || '未分区',
+      x: Number(b.x)||0, z: Number(b.z)||0,
+      w: Number(b.w)||8, d: Number(b.d)||8, h: Number(b.h)||8,
+      color: b.color || '#38bdf8'
+    })),
+    devices: Array.isArray(data.devices) ? data.devices.map((d,i)=>({
+      id: d.id || ('D'+String(i+1).padStart(2,'0')),
+      name: d.name || ('设备'+(i+1)),
+      type: TYPE_META[d.type] ? d.type : 'sensor',
+      buildingId: d.buildingId || '',
+      x: Number(d.x)||0, y: Number(d.y)||2, z: Number(d.z)||0,
+      status: d.status==='alarm' ? 'alarm' : 'online',
+      metric: Number(d.metric)||0
+    })) : park.devices
+  };
+}
+function parseObj(text){
+  const verts=[[0,0,0]], faces=[];
+  text.split(/\n/).forEach(line=>{
+    const p=line.trim().split(/\s+/);
+    if(p[0]==='v') verts.push([Number(p[1])||0, Number(p[2])||0, Number(p[3])||0]);
+    if(p[0]==='f'){
+      const idx=p.slice(1).map(v=>Number(String(v).split('/')[0])).filter(n=>n>0);
+      for(let i=1;i<idx.length-1;i++) faces.push([idx[0], idx[i], idx[i+1]]);
+    }
+  });
+  if(!faces.length) throw new Error('OBJ 中没有可用三角面');
+  let min=[1e9,1e9,1e9], max=[-1e9,-1e9,-1e9];
+  verts.forEach(v=>{ for(let i=0;i<3;i++){ min[i]=Math.min(min[i],v[i]); max[i]=Math.max(max[i],v[i]); }});
+  const cx=(min[0]+max[0])/2, cz=(min[2]+max[2])/2, scale=24/Math.max(1, max[0]-min[0], max[2]-min[2]);
+  const pos=[], nrm=[];
+  faces.forEach(f=>{
+    const a=verts[f[0]], b=verts[f[1]], c=verts[f[2]];
+    const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2];
+    const vx=c[0]-a[0], vy=c[1]-a[1], vz=c[2]-a[2];
+    let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+    const nl=Math.hypot(nx,ny,nz)||1; nx/=nl; ny/=nl; nz/=nl;
+    [a,b,c].forEach(v=>{
+      pos.push((v[0]-cx)*scale, (v[1]-min[1])*scale, (v[2]-cz)*scale);
+      nrm.push(nx,ny,nz);
+    });
+  });
+  return {p:new Float32Array(pos), n:new Float32Array(nrm), count:pos.length/3};
+}
+function importModel(){
+  const file = $('file-model').files[0];
+  if(!file){ toast('请选择模型文件'); return; }
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const text = String(reader.result||'');
+      if(file.name.toLowerCase().endsWith('.obj')){
+        park.mesh = parseObj(text);
+        park.source = 'OBJ 网格 · ' + file.name;
+        park.name = file.name.replace(/\.obj$/i,'');
+        $('import-status').textContent = '已导入 OBJ 网格，并叠加到当前园区。';
+      }else{
+        const next = parseJsonModel(text);
+        const ids = new Set(next.buildings.map(b=>b.id));
+        const kept = (next.devices.length ? next.devices : park.devices).filter(d=>ids.has(d.buildingId));
+        park = { ...next, mesh:null, devices: kept };
+        $('import-status').textContent = '已导入 JSON 园区模型：' + park.name;
+      }
+      persistAndRender();
+      toast('模型导入完成');
+    }catch(err){
+      toast(err.message || '模型导入失败');
+    }
+  };
+  reader.readAsText(file);
+}
+function downloadSample(){
+  const sample = {
+    name:'滨江示范园',
+    buildings:[
+      {id:'B1', name:'研发塔楼', zone:'北区', x:-10, z:-8, w:12, d:12, h:24, color:'#38bdf8'},
+      {id:'B2', name:'实验楼', zone:'北区', x:12, z:-6, w:14, d:10, h:14, color:'#34d399'},
+      {id:'B3', name:'动力站', zone:'南区', x:0, z:14, w:16, d:10, h:9, color:'#f59e0b'}
+    ],
+    devices:[]
+  };
+  const blob = new Blob([JSON.stringify(sample,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'park-model-sample.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function refreshMetrics(){
+  park.devices.forEach(d=>{
+    if(d.type==='sensor') d.metric = 22 + Math.random()*6;
+    if(d.type==='meter') d.metric = 28 + Math.random()*70;
+    if(d.type==='smoke') d.metric = Math.random()>0.82 ? 1 : 0;
+    d.status = (d.type==='meter' && d.metric>80) || (d.type==='smoke' && d.metric) ? 'alarm' : 'online';
+  });
+  trend.push(Math.round(40 + Math.random()*30));
+  if(trend.length>16) trend.shift();
+  persistAndRender();
+  toast('监测值已刷新');
+}
+function drawTrend(){
+  const c = $('trend');
+  const ctx = c.getContext('2d');
+  const w = c.clientWidth, h = c.clientHeight;
+  c.width = w; c.height = h;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  trend.forEach((v,i)=>{
+    const x = 16 + i*((w-32)/Math.max(1,trend.length-1));
+    const y = h-16 - (v/100)*(h-32);
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn=>btn.addEventListener('click', ()=>switchView(btn.dataset.view)));
+$('scene-tree').addEventListener('click', e=>{
+  const b = e.target.closest('[data-building]');
+  const d = e.target.closest('[data-device]');
+  if(b){ selected={kind:'building', id:b.dataset.building}; persistAndRender(); }
+  if(d){ selected={kind:'device', id:d.dataset.device}; persistAndRender(); }
+});
+$('device-list').addEventListener('click', e=>{
+  const d = e.target.closest('[data-device]');
+  if(d){ selected={kind:'device', id:d.dataset.device}; switchView('scene'); persistAndRender(); }
+});
+$('btn-import').addEventListener('click', importModel);
+$('btn-sample').addEventListener('click', downloadSample);
+$('btn-reset-park').addEventListener('click', ()=>{
+  park = JSON.parse(JSON.stringify(DEFAULT_PARK));
+  selected = null;
+  $('import-status').textContent = '当前使用内置示范园区模型。';
+  persistAndRender();
+  toast('已恢复默认园区');
+});
+$('btn-mount').addEventListener('click', ()=>mountDevice($('dev-building').value));
+$('btn-mount-pick').addEventListener('click', ()=>{
+  pickMount = true;
+  switchView('scene');
+  $('scene-hint').textContent = '请在三维场景中点击一栋建筑完成挂载。';
+  toast('请点击要挂载的建筑');
+});
+$('btn-analyze').addEventListener('click', ()=>{ analyze(); toast('已完成分区监测分析'); });
+$('btn-refresh-metrics').addEventListener('click', refreshMetrics);
+
+canvas.addEventListener('mousedown', e=>{ dragging=true; lastX=e.clientX; lastY=e.clientY; canvas.classList.add('dragging'); });
+window.addEventListener('mouseup', ()=>{ dragging=false; canvas.classList.remove('dragging'); });
+window.addEventListener('mousemove', e=>{
+  if(!dragging) return;
+  yaw += (e.clientX-lastX)*0.008;
+  pitch = Math.max(0.15, Math.min(1.2, pitch + (e.clientY-lastY)*0.006));
+  lastX=e.clientX; lastY=e.clientY;
+  drawScene();
+});
+canvas.addEventListener('wheel', e=>{
+  e.preventDefault();
+  dist = Math.max(28, Math.min(110, dist + e.deltaY*0.04));
+  drawScene();
+},{passive:false});
+canvas.addEventListener('click', e=>{
+  const hit = hitTest(e);
+  if(pickMount){
+    if(hit && hit.kind==='building'){ mountDevice(hit.id); $('scene-hint').textContent = '拖拽旋转，滚轮缩放。点击建筑或设备查看详情。'; }
+    else toast('请点击建筑完成挂载');
+    return;
+  }
+  selected = hit;
+  persistAndRender();
+});
+window.addEventListener('resize', ()=>{ resizeCanvas(); drawTrend(); });
+
+try{
+  initGL();
+}catch(err){
+  $('scene-hint').textContent = '三维场景初始化失败：' + (err && err.message ? err.message : err);
+}
+persistAndRender();
+resizeCanvas();
+setInterval(()=>{ if(document.visibilityState==='visible') refreshMetricsQuiet(); }, 8000);
+function refreshMetricsQuiet(){
+  park.devices.forEach(d=>{
+    if(d.type==='sensor') d.metric = 22 + Math.random()*6;
+    if(d.type==='meter') d.metric = 28 + Math.random()*70;
+    if(d.type==='meter') d.status = d.metric>80 ? 'alarm' : 'online';
+    else if(d.type==='smoke') d.status = d.metric ? 'alarm' : 'online';
+  });
+  renderStats();
+  renderDevices();
+  analyze();
+  drawScene();
+}
+</script>
+</body>
+</html>

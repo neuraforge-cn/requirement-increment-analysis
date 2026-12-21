@@ -1,7 +1,7 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "app",
-  "generatedAt": "2026-12-20T22:10:00+08:00",
+  "generatedAt": "2026-12-21T14:45:00+08:00",
   "requirements": [
     {
       "id": "INC-001",
@@ -38,6 +38,18 @@
       "versionTag": "v0.2",
       "owner": "研发效能组",
       "createdAt": "2026-12-20"
+    },
+    {
+      "id": "INC-004",
+      "projectKey": "digital-twin",
+      "rawReq": "新建一个数字孪生的项目，实现园区级的模型导入监测分析，设备挂载，3D呈现",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.1",
+      "owner": "产品组",
+      "createdAt": "2026-12-21"
     }
   ]
 }

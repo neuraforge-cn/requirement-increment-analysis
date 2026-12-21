@@ -102,6 +102,132 @@
       ],
       "result": "scanned",
       "summary": "研发文档与知识库优化平台 已完成扫描：未实现能力 0 项，缺陷 0 项。"
+    },
+    {
+      "id": "DEV-003",
+      "projectKey": "logo-generator",
+      "projectName": "Logo 自动生成软件",
+      "startedAt": "2026-12-21 14:51:01",
+      "finishedAt": "2026-12-21 14:51:02",
+      "createdAt": "2026-12-21",
+      "trigger": "agent",
+      "dryRun": false,
+      "strategy": {
+        "dailyRounds": 3,
+        "mode": "auto",
+        "updatedAt": "2026-12-21"
+      },
+      "scan": {
+        "requirementCount": 1,
+        "unimplementedCount": 0,
+        "missingIds": [],
+        "missingViews": [],
+        "bugs": [],
+        "requirements": [
+          {
+            "id": "INC-001",
+            "rawReq": "我有一个需求，做一个logo自动生成的软件，请帮我分析需求，并生成原型",
+            "status": "completed",
+            "implemented": true,
+            "missingFeatures": []
+          }
+        ]
+      },
+      "actions": [
+        {
+          "kind": "agent",
+          "title": "Agent 已执行自动研发",
+          "status": "recorded",
+          "detail": "自动研发编程由 Agent 完成，本记录只回写扫描结果",
+          "files": []
+        }
+      ],
+      "result": "completed",
+      "summary": "Logo 自动生成软件 已完成 0 项应用开发，复查后缺口已关闭。"
+    },
+    {
+      "id": "DEV-004",
+      "projectKey": "logo-generator",
+      "projectName": "Logo 自动生成软件",
+      "startedAt": "2026-12-21 14:51:40",
+      "finishedAt": "2026-12-21 14:51:40",
+      "createdAt": "2026-12-21",
+      "trigger": "agent",
+      "dryRun": false,
+      "strategy": {
+        "dailyRounds": 3,
+        "mode": "auto",
+        "updatedAt": "2026-12-21"
+      },
+      "scan": {
+        "requirementCount": 1,
+        "unimplementedCount": 0,
+        "missingIds": [],
+        "missingViews": [],
+        "bugs": [],
+        "requirements": [
+          {
+            "id": "INC-001",
+            "rawReq": "我有一个需求，做一个logo自动生成的软件，请帮我分析需求，并生成原型",
+            "status": "completed",
+            "implemented": true,
+            "missingFeatures": []
+          }
+        ]
+      },
+      "actions": [
+        {
+          "kind": "agent",
+          "title": "Agent 已执行自动研发",
+          "status": "recorded",
+          "detail": "自动研发编程由 Agent 完成，本记录只回写扫描结果",
+          "files": []
+        }
+      ],
+      "result": "completed",
+      "summary": "Logo 自动生成软件 已完成 0 项应用开发，复查后缺口已关闭。"
+    },
+    {
+      "id": "DEV-005",
+      "projectKey": "logo-generator",
+      "projectName": "Logo 自动生成软件",
+      "startedAt": "2026-12-21 14:52:30",
+      "finishedAt": "2026-12-21 14:52:30",
+      "createdAt": "2026-12-21",
+      "trigger": "agent",
+      "dryRun": false,
+      "strategy": {
+        "dailyRounds": 3,
+        "mode": "auto",
+        "updatedAt": "2026-12-21"
+      },
+      "scan": {
+        "requirementCount": 1,
+        "unimplementedCount": 0,
+        "missingIds": [],
+        "missingViews": [],
+        "bugs": [],
+        "requirements": [
+          {
+            "id": "INC-001",
+            "rawReq": "我有一个需求，做一个logo自动生成的软件，请帮我分析需求，并生成原型",
+            "status": "completed",
+            "implemented": true,
+            "missingFeatures": []
+          }
+        ]
+      },
+      "actions": [
+        {
+          "kind": "agent",
+          "title": "Agent 已执行自动研发",
+          "status": "recorded",
+          "detail": "自动研发编程由 Agent 完成，本记录只回写扫描结果",
+          "files": []
+        }
+      ],
+      "result": "completed",
+      "summary": "Logo 自动生成软件 已完成 0 项应用开发，复查后缺口已关闭。"
     }
   ]
 }

@@ -81,6 +81,32 @@
         "branch": "main",
         "baseCommit": "a11da80a36069b4f4cbd2a19d38a78b3c5b55f9c"
       }
+    },
+    {
+      "id": "INC-004",
+      "projectKey": "digital-twin",
+      "rawReq": "新建一个数字孪生的项目，实现园区级的模型导入监测分析，设备挂载，3D呈现",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.1",
+      "owner": "产品组",
+      "createdAt": "2026-12-21",
+      "beforeSummary": "现有基线仅含 Logo 自动生成软件与研发文档知识库两个项目，没有园区数字孪生、模型导入、设备挂载和三维呈现能力。",
+      "afterSummary": "目标：新建数字孪生项目，完成园区级模型导入、监测分析、设备挂载和 3D 呈现。MVP：支持 JSON 园区模型包与简化 OBJ 网格导入；内置示范园区可恢复；三维场景支持旋转缩放、点选建筑和设备；设备可挂到指定建筑或在三维中点选挂载，也可卸载；监测页按分区汇总负荷并给出告警与分析结论。边界：原型为浏览器本地静态演示，不接真实 BIM 引擎、物联网采集和后端存储。",
+      "impact": "新增项目原型页 projects/digital-twin/prototype/index.html；管理台登记项目与 INC-004 增量记录。",
+      "affectedFiles": [
+        "projects/digital-twin/prototype/index.html",
+        "data/projects.json",
+        "data/records.json",
+        "data/requirements.json"
+      ],
+      "note": "项目立项与原型交付",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "app",
+        "baseCommit": "94241bf8e63d09997c70783c43aad78625e23400"
+      }
     }
   ]
 }
