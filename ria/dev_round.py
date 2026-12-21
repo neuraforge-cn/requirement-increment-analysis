@@ -317,11 +317,19 @@ def _upsert_bugs(project_key: str, analysis: dict[str, Any], resolved: bool) -> 
     return [item for item in bugs if item.get("projectKey") == project_key]
 
 
+def record_agent_round(project_key: str) -> dict[str, Any]:
+    key = (project_key or "").strip()
+    if not key:
+        raise StoreError("请指定要记录的项目")
+    return run_dev_round(project_key=key, dry_run=True, trigger="agent", respect_strategy=True, agent_record=True)
+
+
 def run_dev_round(
     project_key: str = "",
     dry_run: bool = False,
     trigger: str = "script",
     respect_strategy: bool = False,
+    agent_record: bool = False,
 ) -> dict[str, Any]:
     started = _now()
     developing = [
@@ -352,7 +360,17 @@ def run_dev_round(
                 continue
             analysis = analyze_project(project)
             actions: list[dict[str, Any]] = []
-            if dry_run:
+            if agent_record:
+                actions.append(
+                    {
+                        "kind": "agent",
+                        "title": "Agent 已执行自动研发",
+                        "status": "recorded",
+                        "detail": "自动研发编程由 Agent 完成，本记录只回写扫描结果",
+                        "files": [],
+                    }
+                )
+            elif dry_run:
                 actions.append(
                     {
                         "kind": "scan",
@@ -376,9 +394,15 @@ def run_dev_round(
                     }
                 )
             remaining_bugs = analysis.get("bugs") or []
-            _upsert_bugs(str(project.get("key") or ""), analysis, resolved=not remaining_bugs and not dry_run)
+            _upsert_bugs(
+                str(project.get("key") or ""),
+                analysis,
+                resolved=not remaining_bugs and (agent_record or not dry_run),
+            )
             result = "noop"
-            if dry_run:
+            if agent_record:
+                result = "completed" if not remaining_bugs and not analysis.get("unimplementedRequirements") else "partial"
+            elif dry_run:
                 result = "scanned"
             elif remaining_bugs or analysis.get("unimplementedRequirements"):
                 result = "partial"
@@ -392,7 +416,7 @@ def run_dev_round(
                 "finishedAt": _now(),
                 "createdAt": _today(),
                 "trigger": trigger or "script",
-                "dryRun": dry_run,
+                "dryRun": False if agent_record else dry_run,
                 "strategy": strategy,
                 "scan": {
                     "requirementCount": len(analysis.get("requirements") or []),

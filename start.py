@@ -36,7 +36,7 @@ class PrefixMiddleware:
         self.prefix = prefix
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] == "lifespan" or scope["type"] != "http" or not self.prefix:
+        if scope["type"] != "http" or not self.prefix:
             await self.app(scope, receive, send)
             return
 

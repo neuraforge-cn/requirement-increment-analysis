@@ -420,14 +420,14 @@
       <h3 id="start-modal-title">启动研发</h3>
       <button class="modal-close" id="start-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note">启动后不能关闭研发，技术选型也不能再改。启动只生成初始研发代码；之后该项目的需求仍只改原型。请确认每天研发修改几轮：1-100 轮会按策略轮询启动研发，0 轮忽略跳过。</p>
+    <p class="src-note">启动后不能关闭研发，技术选型也不能再改。启动只生成初始研发代码；之后该项目的需求仍只改原型。请确认每天研发修改几轮：1-100 轮由 Agent 按策略执行自动研发，0 轮忽略跳过。</p>
     <div class="round-form">
       <div class="form-field">
         <label for="start-rounds">每天研发修改轮次</label>
         <input id="start-rounds" type="number" min="0" max="100" step="1" value="0" placeholder="请输入 0 到 100">
         <div class="err" id="err-start-rounds"></div>
       </div>
-      <p class="round-hint">0 轮为人工模式并跳过轮询；1-100 轮为自动模式，按每天轮次轮询启动。</p>
+      <p class="round-hint">0 轮为人工模式并跳过自动研发；1-100 轮为自动模式，由 Agent 按每天轮次执行。</p>
       <div class="form-actions">
         <button class="btn" id="btn-confirm-start" type="button">确认启动</button>
         <button class="btn ghost" id="btn-cancel-start" type="button">取消</button>
@@ -441,7 +441,7 @@
       <h3 id="devlog-modal-title">研发记录</h3>
       <button class="modal-close" id="devlog-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note">这里展示该项目每次扫描、分析与应用开发的过程记录。自动模式会按研发策略轮询启动，0 轮项目不会自动启动。</p>
+    <p class="src-note">这里展示该项目每次扫描、分析与应用开发的过程记录。自动模式由 Agent 按研发策略执行，0 轮项目不会自动启动。</p>
     <div id="devlog-body"></div>
   </div>
 </div>
@@ -451,14 +451,14 @@
       <h3 id="strategy-modal-title">修改研发策略</h3>
       <button class="modal-close" id="strategy-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note">研发已启动，不能关闭。这里只调整每天研发修改轮次。1-100 轮会按策略轮询启动研发；0 轮忽略跳过。该项目的需求仍默认只改原型。</p>
+    <p class="src-note">研发已启动，不能关闭。这里只调整每天研发修改轮次。1-100 轮由 Agent 按策略执行自动研发；0 轮忽略跳过。该项目的需求仍默认只改原型。</p>
     <div class="round-form">
       <div class="form-field">
         <label for="strategy-rounds">每天研发修改轮次</label>
         <input id="strategy-rounds" type="number" min="0" max="100" step="1" value="0" placeholder="请输入 0 到 100">
         <div class="err" id="err-strategy-rounds"></div>
       </div>
-      <p class="round-hint">0 轮为人工模式并跳过轮询；1-100 轮为自动模式，按每天轮次轮询启动。</p>
+      <p class="round-hint">0 轮为人工模式并跳过自动研发；1-100 轮为自动模式，由 Agent 按每天轮次执行。</p>
       <div class="form-actions">
         <button class="btn" id="btn-save-strategy" type="button">保存策略</button>
         <button class="btn ghost" id="btn-cancel-strategy" type="button">取消</button>
@@ -662,7 +662,7 @@ function strategyTags(p){
   if(!projectStarted(p)) return '';
   const strategy = resolvedStrategy(p);
   if(strategy.mode === 'manual'){
-    return `<span class="badge tech-tag">人工模式 · 0 轮/天 · 跳过轮询</span>`;
+    return `<span class="badge tech-tag">人工模式 · 0 轮/天 · 跳过自动研发</span>`;
   }
   const done = Number(pollState(p).todayCount);
   const todayCount = Number.isInteger(done) && done >= 0 ? done : 0;
@@ -817,7 +817,7 @@ function openDevLog(projectKey){
       <p class="muted">结果：${escapeHtml(item.result||'')} ｜ 需求 ${scan.requirementCount||0} 条 ｜ 未实现 ${scan.unimplementedCount||0} 条 ｜ 缺口 ${missing}</p>
       <ul style="margin:8px 0 0 18px">${actions || '<li>无开发动作</li>'}</ul>
     </div>`;
-  }).join('') || '<div class="empty">暂无研发记录。自动模式会按研发策略轮询启动；也可执行 scripts/run_dev_round.py。</div>');
+  }).join('') || '<div class="empty">暂无研发记录。自动模式由 Agent 按研发策略执行；也可执行 scripts/run_dev_round.py。</div>');
   $('devlog-modal').hidden = false;
 }
 function closeDevLog(){ $('devlog-modal').hidden = true; }
