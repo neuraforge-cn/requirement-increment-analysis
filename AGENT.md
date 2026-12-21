@@ -10,7 +10,7 @@
 
 ## 1. 目标与产物
 
-- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。项目可完成技术选型后进入启动研发状态，再按选型把原型落成可运行应用。
+- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。指定项目的需求默认只改该项目原型；即使项目已启动研发，也不直接改研发代码。只有用户明确要求研发时，才基于需求和原型改造 `projects/<key>/develop/`。项目可完成技术选型后进入启动研发状态，再按选型把原型落成可运行应用。
 - **站点产物**：Python Web 工程。`start.py` 启动 FastAPI，管理台页面为 `index.html`（原生 JS、无构建工具）；清单由 `/api/bootstrap` 与 `data/*.json` 提供，登记条目经 `POST /api/increments` 写入 `data/manual_increments.json`。
 - **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 的 `deploy_web_project` 覆盖发布为 Python Web 工程。写入任务开工前必须比较当前分支是否落后，落后则先同步最新代码；发布成功后若服务端向当前分支写入了新提交，必须再次检查本地分支是否落后，落后则自动同步。
 
@@ -172,6 +172,9 @@ requirement-increment-analysis/
 ### 步骤 4 · 改造原型 / 需求
 - **新项目**：新建 `projects/<key>/prototype/index.html`，在 `data/projects.json` 增加条目。
 - **已有项目**：改造对应原型页与需求描述。
+- **指定项目需求默认只改原型**：需求明确归属某个业务项目时，无论该项目仍是原型阶段，还是已经启动研发，都只改 `projects/<key>/prototype/` 与对应需求说明。不得因为项目状态是 `developing` / `delivered`，就把需求落到 `projects/<key>/develop/` 或 `projects/<key>/releases/`。
+- **明确要求研发才开发**：只有用户明确要求对该项目进行研发时，才基于已确认需求和当前原型改造 `projects/<key>/develop/`。研发时以原型为界面与交互依据，以需求原文为范围依据；归档版本仍只读，不得改 `releases/`。
+- **启动研发不等于后续需求自动开发**：点击「启动研发」只生成当时的初始研发代码。之后新来的指定项目需求仍先改原型，等用户明确要求研发后再同步到研发代码。每天研发修改轮次只记录策略，不能据此把需求自动写进研发目录。
 - 遵循第 7 节代码约束。
 
 ### 步骤 5 · 回填改造后全面理解
@@ -293,7 +296,8 @@ requirement-increment-analysis/
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
 - **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`（请求体必须带 `dailyRounds`），修改研发策略走 `POST /api/projects/<key>/dev-strategy`，版本结项走 `POST /api/projects/<key>/close-version`。前端不持有 token。
-- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时弹窗确认每天研发修改几轮：0 轮为人工模式，1-100 轮为自动模式。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。
+- **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确要求研发时，才基于需求和原型改造研发代码。
+- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时弹窗确认每天研发修改几轮：0 轮为人工模式，1-100 轮为自动模式。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确要求研发。
 - **版本结项**：把当前 `develop/` 复制到 `projects/<key>/releases/Vn/`，版本号从 `V1` 累加。归档目录只读，写入接口必须拒绝；原 `develop/` 仍可继续迭代。已启动但尚未写入策略的项目，按人工模式 0 轮展示，不得因此重写或覆盖现有研发文件。结项成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，发布包必须包含本次 `projects/<key>/releases/Vn/` 全部归档文件，并把它们提交到当前分支。发版会重启当前进程，因此不能阻塞版本结项接口。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。启动研发和版本结项后的自动发版同样只走 MCP，不 `git push`。
@@ -332,6 +336,7 @@ zip -r requirement-increment-analysis.zip \
 - [ ] 开工前已 `read_published_json` 拉取已发布 `data/manual_increments.json` 并同步本地
 - [ ] 已 `list_github_commit_log` 比对缓存；不一致才拉取，拉取后核对文件
 - [ ] `rawReq` 为逐字原文，未改写
+- [ ] 指定项目需求只改了对应原型；未在用户明确要求研发前改动 `develop/` 或 `releases/`
 - [ ] 发布前已再次 `read_published_json` 复核，并按 `id` 对齐对应需求完成状态（`status`）
 - [ ] `data/projects.json` / `data/records.json` / `data/manual_increments.json` 与页面加载结果逐条一致
 - [ ] `data/requirements.json` 仅对齐 `SEED` 种子基线（类型、状态、来源齐全），**不含手动增量 / 草稿**
@@ -348,6 +353,7 @@ zip -r requirement-increment-analysis.zip \
 - **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
 - **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
 - **禁止**把未明确归属的需求绑定到业务项目；管理平台自身需求不登记。
+- **禁止**把指定项目的需求直接改到研发代码；即使项目已启动研发，也只改原型。只有用户明确要求研发时，才基于需求和原型改造 `develop/`。
 - **本地草稿仅为降级兜底**：`/api/increments` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；手动增量以服务端 `data/manual_increments.json` 为准，种子基线以 `data/requirements.json`（对齐 `SEED`）为准，升格进 `MANUAL` / `SEED` 后随整包发布。
 - **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
 - **发布后线上仍是旧版**：先核对发布返回的 `action` 与 `entries`；再拉取线上 `index.html` 比对关键标记；必要时重新打包发布，不要凭本地缓存判断。
@@ -361,7 +367,7 @@ zip -r requirement-increment-analysis.zip \
 
 1. 读本文件 + `README.md` + `index.html` 种子数据。
 2. 任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。
-3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。
+3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。指定项目需求默认只改原型，即使项目已启动研发也不直接开发。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。只有用户明确要求研发时，才基于需求和原型改造研发代码。
 4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
 5. 自检通过后打包 Base64，`deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。
 6. 发布后检查本地分支是否落后，落后则自动同步到 `origin/<当前分支>`。

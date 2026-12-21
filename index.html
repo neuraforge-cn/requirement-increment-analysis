@@ -181,7 +181,7 @@
   <div class="wrap">
     <div class="kicker">单仓库 · 多项目 · 需求增量与版本回溯</div>
     <h1>需求增量更新与分析 · 多项目管理台</h1>
-    <p class="subtitle">所有业务项目统一维护在 <code>neuraforge-cn/requirement-increment-analysis</code> 仓库内：每个项目拥有独立原型与需求基线。只有明确归属某个业务项目的需求才登记原文；管理平台自身需求不登记。登记或改造后回填全面理解，并绑定提交号用于回溯。</p>
+    <p class="subtitle">所有业务项目统一维护在 <code>neuraforge-cn/requirement-increment-analysis</code> 仓库内：每个项目拥有独立原型与需求基线。只有明确归属某个业务项目的需求才登记原文；管理平台自身需求不登记。指定项目的需求默认只改原型，即使项目已启动研发也不直接开发；只有明确要求研发时，才基于需求和原型改造研发代码。登记或改造后回填全面理解，并绑定提交号用于回溯。</p>
     <div class="meta-row">
       <span>托管仓库：<b>neuraforge-cn/requirement-increment-analysis</b></span>
       <span>分支：<b id="meta-branch">app</b></span>
@@ -334,16 +334,17 @@
   <section class="view about" id="view-about">
     <div class="panel">
       <h3>站点说明</h3>
-      <p>本站点是「需求管理与原型设计」的多项目管理台，由 Python 工程提供页面与数据接口。清单从 <code>/api/bootstrap</code> 读取，登记条目通过 <code>POST /api/increments</code> 写入 <code>data/manual_increments.json</code>。项目可先完成技术选型，再进入「启动研发」状态，随后按选型把原型落成可运行应用。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
+      <p>本站点是「需求管理与原型设计」的多项目管理台，由 Python 工程提供页面与数据接口。清单从 <code>/api/bootstrap</code> 读取，登记条目通过 <code>POST /api/increments</code> 写入 <code>data/manual_increments.json</code>。项目可先完成技术选型，再进入「启动研发」状态，随后按选型把原型落成可运行应用。指定项目的需求默认只改原型；即使项目已启动研发，也不直接改研发代码。只有明确要求研发时，才基于需求和原型改造研发应用。所有业务项目都作为逻辑条目维护在同一个仓库内，不单独开设 GitHub 仓库。</p>
       <ul>
         <li><b>原始需求</b>：登记时逐字保留用户原始描述，后续理解与改造均以此为准。</li>
         <li><b>改造前基线</b>：基于最新 main 分支代码，记录原型 / 需求现状快照。</li>
         <li><b>改造后理解</b>：结合改造结果回填的规范描述，包含目标、边界、方案、差异与影响。</li>
+        <li><b>需求与研发分离</b>：指定项目的需求默认只改该项目原型。项目已启动研发时仍先改原型；只有明确要求研发时，才基于需求和原型改造 <code>develop/</code>。</li>
         <li><b>版本回溯</b>：每条记录绑定提交号，支持按项目、类型、状态检索演进链路。</li>
         <li><b>持久化分工</b>：表单登记条目只写入 <code>data/manual_increments.json</code>；<code>data/requirements.json</code> 仅收录种子 / 正式基线需求，不记录表单增量。接口不可用时降级为浏览器本地草稿。</li>
         <li><b>代码归属</b>：源码托管于 <a href="https://github.com/neuraforge-cn" target="_blank" rel="noopener">github.com/neuraforge-cn</a> 的 <code>requirement-increment-analysis</code> 仓库；Python Web 工程通过 MCP 服务 <code>model-site-monitor</code> 发布。</li>
       </ul>
-      <p>标准闭环：MCP 拉取当前分支最新代码 → 登记原始需求 → 改造原型 / 需求 → 回填全面理解 → MCP 重新发布 Python 工程。</p>
+      <p>标准闭环：MCP 拉取当前分支最新代码 → 登记原始需求 → 改造原型 / 需求 → 回填全面理解 → MCP 重新发布 Python 工程。明确要求研发时，再基于需求和原型改造研发代码。</p>
     </div>
   </section>
 
@@ -419,7 +420,7 @@
       <h3 id="start-modal-title">启动研发</h3>
       <button class="modal-close" id="start-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note">启动后不能关闭研发，技术选型也不能再改。请确认每天研发修改几轮。</p>
+    <p class="src-note">启动后不能关闭研发，技术选型也不能再改。启动只生成初始研发代码；之后该项目的需求仍只改原型，只有明确要求研发时才改研发代码。请确认每天研发修改几轮。</p>
     <div class="round-form">
       <div class="form-field">
         <label for="start-rounds">每天研发修改轮次</label>
@@ -440,7 +441,7 @@
       <h3 id="strategy-modal-title">修改研发策略</h3>
       <button class="modal-close" id="strategy-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note">研发已启动，不能关闭。这里只调整每天研发修改轮次。</p>
+    <p class="src-note">研发已启动，不能关闭。这里只调整每天研发修改轮次。该项目的需求仍默认只改原型，不会因为已启动研发就自动改研发代码。</p>
     <div class="round-form">
       <div class="form-field">
         <label for="strategy-rounds">每天研发修改轮次</label>
