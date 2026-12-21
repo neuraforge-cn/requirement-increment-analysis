@@ -28,9 +28,10 @@
 - **研发策略轮次**：每天轮次是当天自动开发次数，不是按小时间隔执行。管理台不判断到期。1-100 时由 Agent 连续执行：开发完一轮后立即开始下一轮，直到当天次数跑完；轮次为 0 时忽略跳过。管理台服务不改研发代码。过程写入研发记录，卡片展示今日已执行轮次。
 - **技术选型**：全部默认静态站点，并以标签展示架构与前端。原型阶段可点「技术选型」改为 BS 架构，再选择 Python / Node.js / Go。启动研发后锁定选型，不再显示修改按钮。静态站点不需要选择服务端技术栈。前端仅允许原生 HTML/JS，禁止使用需要 node_modules 依赖的语言或框架。
 - **版本结项**：把当前 `projects/<key>/develop/` 复制到 `projects/<key>/releases/V1/` 起累加归档。归档版本研发代码不允许变更，原研发目录仍可继续迭代。结项成功后立即调用 MCP 发版，把归档文件提交到当前分支。
-- **研发轮次脚本**：执行 `python scripts/run_dev_round.py` 会扫描状态为启动研发的项目，对照需求与原型检查研发应用落地情况，对未实现需求或未解决缺陷改 `projects/<key>/develop/`，并把过程写入 `data/dev_records.json`。`python scripts/run_dev_round.py --poll` 只列出仍有剩余自动开发次数的项目和缺口，供 Agent 连续执行；轮次为 0 的项目跳过。Agent 完成后再执行 `python scripts/run_dev_round.py --agent-round --project <key>` 回写记录。管理台已启动项目可点「研发记录」查看。
+- **研发轮次脚本**：执行 `python scripts/run_dev_round.py --project <key>` 只处理这一个启动研发项目，对照需求与原型检查研发应用落地情况，对未实现需求或未解决缺陷改 `projects/<key>/develop/`，并把过程写入 `data/dev_records.json`。`python scripts/run_dev_round.py --poll` 只列出仍有剩余自动开发次数的项目和缺口，供 Agent 连续执行；轮次为 0 的项目跳过。Agent 完成后再执行 `python scripts/run_dev_round.py --agent-round --project <key>` 回写记录。管理台已启动项目可点「研发记录」查看。
 - **三段式记录**：原始需求（原文）→ 改造前基线快照 → 改造后全面理解。
 - **项目绑定**：需求必须明确提示归属项目后才能登记到该项目；未明确归属的，视为项目管理平台自身需求，不做登记。
+- **任务作用域**：每次写入先声明 `platform` / `prototype` / `develop` / `lifecycle`。指定项目任务只改该项目目录和该项目台账；平台任务不改已有项目目录。开工同步后执行 `python scripts/check_workspace.py --mark`，发布前再按作用域检查，越界则停止打包。
 - **统计分析**：增量类型、状态、各项目记录数分布，以及待处理 / P0 风险条目汇总。
 - **筛选检索**：按项目、类型、状态过滤，支持关键词搜索原始描述 / 理解 / 备注。
 - **导出存档**：导出 `records.json` 与 Markdown 变更纪要；页面本地新增可清空。
@@ -64,7 +65,8 @@ requirement-increment-analysis/
 │   ├── dev_records.json             # 研发轮次过程记录
 │   └── dev_bugs.json                # 研发扫描发现的缺陷
 ├── scripts/
-│   └── run_dev_round.py             # 扫描启动研发项目；--poll 列出剩余自动开发次数
+│   ├── run_dev_round.py             # 扫描启动研发项目；--poll 列出剩余自动开发次数
+│   └── check_workspace.py           # 记录任务基线，并检查改动是否越出作用域
 ├── projects/
 │   ├── logo-generator/
 │   │   ├── prototype/index.html     # Logo 自动生成软件原型
@@ -142,7 +144,7 @@ python start.py
 
 ```bash
 cd requirement-increment-analysis
-zip -r requirement-increment-analysis.zip start.py app.py app.json requirements.txt ria index.html README.md AGENT.md data projects .mcp-publish.json .gitignore
+zip -r requirement-increment-analysis.zip start.py app.py app.json requirements.txt ria scripts index.html README.md AGENT.md data projects .mcp-publish.json .gitignore
 ```
 
 将 zip 的 Base64 传入 `deploy_web_project` 的 `archive_base64`，`project_name` 填 `requirement-increment-analysis`。不要打包 `.venv`。

@@ -17,17 +17,21 @@ from ria.dev_round import record_agent_round, run_dev_round
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="扫描启动研发项目，分析需求与原型落地情况并开发应用代码")
-    parser.add_argument("--project", default="", help="只处理指定项目 key，默认扫描全部启动研发项目")
+    parser.add_argument("--project", default="", help="指定项目 key；写入或回写记录时必须传入，--poll 可不传以列出全部剩余次数")
     parser.add_argument("--dry-run", action="store_true", help="只扫描分析并写记录，不改研发代码")
     parser.add_argument("--poll", action="store_true", help="列出仍有剩余自动开发次数的项目，供 Agent 连续执行；轮次为 0 的项目跳过")
     parser.add_argument("--agent-round", action="store_true", help="Agent 完成自动研发后回写过程记录")
     args = parser.parse_args()
+    project_key = args.project.strip()
+    if not args.poll and not project_key:
+        print(json.dumps({"ok": False, "message": "请传入 --project，一次只处理一个项目"}, ensure_ascii=False, indent=2))
+        return 2
     if args.poll:
-        result = poll_once(project_key=args.project.strip())
+        result = poll_once(project_key=project_key)
     elif args.agent_round:
-        result = record_agent_round(args.project.strip())
+        result = record_agent_round(project_key)
     else:
-        result = run_dev_round(project_key=args.project.strip(), dry_run=args.dry_run)
+        result = run_dev_round(project_key=project_key, dry_run=args.dry_run)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
