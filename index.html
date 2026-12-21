@@ -160,8 +160,12 @@
   .tech-locked{display:flex;align-items:center;min-height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);color:var(--text);font-size:14px}
   #tech-frontend[hidden]{display:none}
   #tech-modal .form-actions{margin-top:4px}
-  #start-modal .modal-card,#strategy-modal .modal-card{max-width:480px;padding:22px}
-  #start-modal .src-note,#strategy-modal .src-note{margin:0 0 16px;line-height:1.6}
+  #start-modal .modal-card,#strategy-modal .modal-card,#close-modal .modal-card{max-width:480px;padding:22px}
+  #start-modal .src-note,#strategy-modal .src-note,#close-modal .src-note{margin:0 0 16px;line-height:1.6}
+  .close-meta{display:grid;gap:12px;margin:0 0 16px}
+  .close-row{display:grid;gap:4px}
+  .close-row .k{color:var(--muted);font-size:13px}
+  .close-row .v{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
   .round-form{display:grid;gap:14px}
   .round-form .form-field input{width:100%}
   .round-hint{color:var(--muted);font-size:13px;line-height:1.6}
@@ -466,6 +470,23 @@
     </div>
   </div>
 </div>
+<div class="modal-mask" id="close-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="close-modal-title">
+    <div class="modal-head">
+      <h3 id="close-modal-title">版本结项</h3>
+      <button class="modal-close" id="close-modal-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <p class="src-note">确认后会把当前研发文件复制为只读归档。归档版本不能再改，当前研发目录仍可继续迭代。结项成功后会立即发版，把归档文件提交到仓库。</p>
+    <div class="close-meta">
+      <div class="close-row"><div class="k">归档版本</div><div class="v" id="close-modal-version">V1</div></div>
+      <div class="close-row"><div class="k">归档位置</div><div class="v" id="close-modal-path">projects/&lt;key&gt;/releases/V1/</div></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn" id="btn-confirm-close" type="button">确认结项</button>
+      <button class="btn ghost" id="btn-cancel-close" type="button">取消</button>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -523,6 +544,7 @@ let DEV_POLL = { projects: [] };
 let TECH_PROJECT_KEY = '';
 let START_PROJECT_KEY = '';
 let STRATEGY_PROJECT_KEY = '';
+let CLOSE_PROJECT_KEY = '';
 
 /* ==================== 增量记录（种子数据集） ====================
    rawReq        原始需求原文（不改写）
@@ -1239,10 +1261,32 @@ async function waitProjectRelease(projectKey, version){
   }
   return false;
 }
+function nextReleaseVersion(project){
+  return 'V' + (((project && project.releases) || []).length + 1);
+}
+function openCloseModal(projectKey){
+  const project = projectByKey(projectKey);
+  if(!projectStarted(project)){
+    showToast('请先启动研发');
+    return;
+  }
+  const nextVersion = nextReleaseVersion(project);
+  CLOSE_PROJECT_KEY = projectKey;
+  $('close-modal-title').textContent = '版本结项 · ' + (project.name || projectKey);
+  $('close-modal-version').textContent = nextVersion;
+  $('close-modal-path').textContent = 'projects/' + projectKey + '/releases/' + nextVersion + '/';
+  $('close-modal').hidden = false;
+}
+function closeCloseModal(){ $('close-modal').hidden = true; CLOSE_PROJECT_KEY = ''; }
+async function confirmCloseVersion(){
+  if(!CLOSE_PROJECT_KEY) return;
+  const projectKey = CLOSE_PROJECT_KEY;
+  closeCloseModal();
+  await closeProjectVersion(projectKey);
+}
 async function closeProjectVersion(projectKey){
   const project = projectByKey(projectKey);
-  const nextVersion = 'V' + (((project.releases || []).length) + 1);
-  if(!confirm('确认将当前研发文件归档为 ' + nextVersion + '？归档后该版本代码不允许变更，当前研发代码仍可继续迭代。结项后会立即发版，把归档文件提交到仓库。')) return;
+  const nextVersion = nextReleaseVersion(project);
   showToast((project.name || projectKey) + ' 正在版本结项并发版');
   try{
     const r = await fetch(appUrl('api/projects/'+projectKey+'/close-version'), {method:'POST'});
@@ -1277,7 +1321,7 @@ function bindProjectCards(){
     const devlogBtn = e.target.closest('[data-devlog]');
     if(devlogBtn){ e.preventDefault(); openDevLog(devlogBtn.dataset.devlog); return; }
     const closeBtn = e.target.closest('[data-close-version]');
-    if(closeBtn){ e.preventDefault(); closeProjectVersion(closeBtn.dataset.closeVersion); return; }
+    if(closeBtn){ e.preventDefault(); openCloseModal(closeBtn.dataset.closeVersion); return; }
   });
 }
 
@@ -1312,6 +1356,13 @@ function bindStrategyModal(){
   $('strategy-modal').addEventListener('click', e=>{ if(e.target===$('strategy-modal')) closeStrategyModal(); });
   document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('strategy-modal').hidden) closeStrategyModal(); });
 }
+function bindCloseModal(){
+  $('close-modal-close').addEventListener('click', closeCloseModal);
+  $('btn-cancel-close').addEventListener('click', closeCloseModal);
+  $('btn-confirm-close').addEventListener('click', confirmCloseVersion);
+  $('close-modal').addEventListener('click', e=>{ if(e.target===$('close-modal')) closeCloseModal(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !$('close-modal').hidden) closeCloseModal(); });
+}
 function bindDevLogModal(){
   $('devlog-modal-close').addEventListener('click', closeDevLog);
   $('devlog-modal').addEventListener('click', e=>{ if(e.target===$('devlog-modal')) closeDevLog(); });
@@ -1319,7 +1370,7 @@ function bindDevLogModal(){
 }
 
 (async function init(){
-  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards(); bindTechModal(); bindStartModal(); bindStrategyModal(); bindDevLogModal();
+  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards(); bindTechModal(); bindStartModal(); bindStrategyModal(); bindCloseModal(); bindDevLogModal();
   $('btn-add').addEventListener('click',registerItem);
   $('btn-reset-form').addEventListener('click',resetForm);
   $('btn-export-json').addEventListener('click',exportJson);
