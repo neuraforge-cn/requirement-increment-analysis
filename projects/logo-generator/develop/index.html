@@ -101,6 +101,7 @@
         </select>
       </div>
       <button class="btn" id="btn-gen">生成 Logo</button>
+      <button class="btn ghost" id="btn-reset" style="margin-top:10px">重置参数</button>
       <a class="back" href="/">← 返回需求增量管理台</a>
     </section>
 
@@ -127,10 +128,12 @@
         <button data-bg="dark" class="on">深色</button>
         <button data-bg="light">浅色</button>
       </div>
+      <span class="badge" id="modal-index">候选 0 / 0</span>
     </div>
     <div class="stage" id="modal-stage"></div>
     <div class="modal-actions">
       <button class="btn ghost" id="modal-close" style="width:auto">关闭</button>
+      <button class="btn ghost" id="modal-copy" style="width:auto">复制 SVG</button>
       <button class="btn" id="modal-dl" style="width:auto">下载 SVG</button>
     </div>
   </div>
@@ -256,6 +259,7 @@ function openModal(i){
   modalIndex = i;
   const c = current[i];
   $('modal-stage').innerHTML = c.svg;
+  $('modal-index').textContent = '候选 '+(i+1)+' / '+current.length;
   $('mask').classList.add('open');
 }
 function downloadSVG(svg, name){
@@ -267,6 +271,18 @@ function downloadSVG(svg, name){
 }
 
 $('btn-gen').addEventListener('click', generate);
+$('btn-reset').addEventListener('click', ()=>{
+  $('brand').value = '星云科技';
+  $('keywords').value = '星际, 数据, 未来';
+  $('style').value = 'mix';
+  $('palette').value = '0';
+  $('err-brand').classList.remove('show');
+  previewBg = 'light';
+  [...$('bg-seg').children].forEach(btn=>btn.classList.toggle('on', btn.dataset.bg===previewBg));
+  document.body.style.background = '#0f1620';
+  persistParams();
+  generate();
+});
 $('brand').addEventListener('keydown', e=>{ if(e.key==='Enter') generate(); });
 $('keywords').addEventListener('keydown', e=>{ if(e.key==='Enter') generate(); });
 
@@ -279,6 +295,11 @@ $('grid').addEventListener('click', e=>{
 
 $('modal-close').addEventListener('click', ()=>$('mask').classList.remove('open'));
 $('mask').addEventListener('click', e=>{ if(e.target===$('mask')) $('mask').classList.remove('open'); });
+$('modal-copy').addEventListener('click', async ()=>{
+  const svg = current[modalIndex] && current[modalIndex].svg;
+  if(!svg) return;
+  try{ await navigator.clipboard.writeText(svg); }catch(e){}
+});
 $('modal-dl').addEventListener('click', ()=>downloadSVG(current[modalIndex].svg, fileName(current[modalIndex].name)+'-'+current[modalIndex].seed));
 document.addEventListener('keydown', e=>{ if(e.key==='Escape') $('mask').classList.remove('open'); });
 

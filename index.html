@@ -49,11 +49,22 @@
   }
   header.top .plain{background:none;border-color:transparent;padding:7px;color:#acbcd2;cursor:pointer;border-radius:8px}
   header.top .crumb{color:var(--muted)}
-  header.top label{position:relative;margin-left:auto}
+  header.top .top-tools{margin-left:auto;display:flex;align-items:center;gap:10px}
+  header.top .agent-btn{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:8px;
+    min-height:36px;padding:0 12px;cursor:pointer;white-space:nowrap
+  }
+  header.top .agent-btn:hover{border-color:var(--accent);color:var(--accent)}
+  header.top label{position:relative}
   header.top label svg{position:absolute;top:11px;left:12px;color:var(--muted)}
   header.top input[type=search]{
     width:min(30vw,320px);padding:8px 14px 8px 37px;min-height:36px;background:#0d1420;
     border:1px solid var(--line);border-radius:8px
+  }
+  #agent-modal .modal-card{max-width:760px}
+  #agent-modal-text{
+    margin:0;white-space:pre-wrap;word-break:break-word;line-height:1.7;color:#d5e2f0;
+    background:#0d1420;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font:inherit
   }
   .pill,.tag, .badge{
     display:inline-flex;align-items:center;gap:6px;font-size:12px;border-radius:6px;padding:3px 9px;
@@ -263,7 +274,8 @@
   @media (max-width:670px){
     .cards{grid-template-columns:1fr 1fr}
     header.top .crumb, .page-title p, .art{display:none}
-    header.top input[type=search]{width:45vw}
+    header.top input[type=search]{width:36vw}
+    header.top .agent-btn{padding:0 8px}
     .proj-title{margin:0}
     .page-title h1{font-size:22px}
     .card .num{font-size:26px}
@@ -302,10 +314,13 @@
   </button>
   <span class="crumb">管理台　/</span>
   <b id="crumb">工作台</b>
-  <label>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6"/></svg>
-    <input id="project-search" type="search" placeholder="搜索项目…" aria-label="搜索项目">
-  </label>
+  <div class="top-tools">
+    <button class="agent-btn" id="btn-agent-help" type="button">AGENT助手</button>
+    <label>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6"/></svg>
+      <input id="project-search" type="search" placeholder="搜索项目…" aria-label="搜索项目">
+    </label>
+  </div>
   <span class="pill" id="meta-branch-pill">app</span>
 </header>
 
@@ -557,6 +572,29 @@
 <footer class="site-footer">
   <p>需求增量更新与分析 · 单仓库多项目管理台 · 数据用于内部版本演进梳理，关键口径请结合仓库最新代码复核。</p>
 </footer>
+</div>
+
+<div class="modal-mask" id="agent-modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="agent-modal-title">
+    <div class="modal-head">
+      <h3 id="agent-modal-title">AGENT助手</h3>
+      <button class="modal-close" id="agent-modal-close" type="button" aria-label="关闭">×</button>
+    </div>
+    <pre id="agent-modal-text">接手私有仓库「需求增量更新与分析 / 多项目管理自动化研发平台」。先读 AGENT.md、README.md、data/projects.json、data/records.json 和 index.html，再按 AGENT.md 执行。不要改写原始需求，不要自行 git push，不要把任何 token 写入仓库、日志或回复。
+
+GitHub：https://github.com/neuraforge-cn/requirement-increment-analysis
+克隆地址：https://github.com/neuraforge-cn/requirement-increment-analysis.git
+开发分支：app
+线上入口：http://8.145.62.249:9410/s/requirement-increment-analysis/
+项目名：requirement-increment-analysis
+发布说明 description 固定为「多项目管理自动化研发平台」，本次变更写在 note。
+
+GitHub token 获取：打开 https://github.com/settings/tokens 。推荐 Fine-grained token，资源选组织 neuraforge-cn、仓库 requirement-increment-analysis，Contents 给予读取；需要代为提交时再给写入。也可以用 classic token 并勾选 repo。生成后只放在本机 Git 凭据或 gh auth login，用 git ls-remote 验证能访问该私有仓库。401/403 时先核对凭证和仓库名，不要把密钥写进代码。
+
+MCP 暂时只配置 model-site-monitor：地址 http://8.145.62.249:9410/mcp ，请求头 Authorization: Bearer &lt;MCP_TOKEN&gt;。token 从当前机器已有的 Cursor MCP 配置复制到新环境，不要贴进对话。线上页面访问使用另一枚站点 token，请求头同样是 Authorization: Bearer &lt;站点token&gt;，它和 GitHub token、MCP token 互相独立。不要配置其他 MCP 服务。
+
+每次任务先调用 web__prompt-platform__recommend_prompts，用原始需求做 scene，整合为本轮最佳提示词后再干活。指定项目默认只改原型；只有明确要求研发时才改 develop。发布走 deploy_web_project，并传入 branch=app 与上述 git 地址。发布后若本地落后，只做快进同步。</pre>
+  </div>
 </div>
 
 <div class="modal-mask" id="src-modal" hidden>
@@ -1731,6 +1769,15 @@ function bindConsoleChrome(){
   }
 }
 
+function bindAgentModal(){
+  const mask = $('agent-modal');
+  const open = ()=>{ mask.hidden = false; };
+  const close = ()=>{ mask.hidden = true; };
+  $('btn-agent-help').addEventListener('click', open);
+  $('agent-modal-close').addEventListener('click', close);
+  mask.addEventListener('click', e=>{ if(e.target===mask) close(); });
+  document.addEventListener('keydown', e=>{ if(e.key==='Escape' && !mask.hidden) close(); });
+}
 function bindSrcModal(){
   const mask=$('src-modal');
   const open=()=>{ mask.hidden=false; };
@@ -1776,7 +1823,7 @@ function bindDevLogModal(){
 }
 
 (async function init(){
-  bindTabs(); bindFilters(); bindSrcModal(); bindProjectCards(); bindTechModal(); bindStartModal(); bindStrategyModal(); bindCloseModal(); bindDevLogModal(); bindConsoleChrome();
+  bindTabs(); bindFilters(); bindAgentModal(); bindSrcModal(); bindProjectCards(); bindTechModal(); bindStartModal(); bindStrategyModal(); bindCloseModal(); bindDevLogModal(); bindConsoleChrome();
   $('btn-add').addEventListener('click',registerItem);
   $('btn-reset-form').addEventListener('click',resetForm);
   $('btn-export-json').addEventListener('click',exportJson);
