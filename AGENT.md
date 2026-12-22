@@ -10,7 +10,7 @@
 
 ## 1. 目标与产物
 
-- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。指定项目的需求默认只改该项目原型；即使项目已启动研发，也不直接改研发代码。只有用户明确要求研发时，才基于需求和原型改造 `projects/<key>/develop/`。项目可完成技术选型后进入启动研发状态，再按选型把原型落成可运行应用。
+- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。指定项目的需求默认只改该项目原型；即使项目已启动研发，也不直接改研发代码。只有用户明确指定对该项目进行研发时，才领取该项目研发锁，再基于需求和原型改造 `projects/<key>/develop/`。项目可完成技术选型后进入启动研发状态，再按选型把原型落成可运行应用。
 - **站点产物**：Python Web 工程。`start.py` 启动 FastAPI，管理台页面为 `index.html`（原生 JS、无构建工具）；清单由 `/api/bootstrap` 与 `data/*.json` 提供，登记条目经 `POST /api/increments` 写入 `data/manual_increments.json`。
 - **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 的 `deploy_web_project` 覆盖发布为 Python Web 工程。写入任务开工前必须比较当前分支是否落后，落后则先同步最新代码；发布成功后若服务端向当前分支写入了新提交，必须再次检查本地分支是否落后，落后则自动同步。
 
@@ -54,9 +54,10 @@ requirement-increment-analysis/
 │   ├── cache_meta.json              # 基线缓存标记：repo / branch / cachedCommit / cacheUpdatedAt
 │   ├── tech_catalog.json            # 技术选型目录
 │   ├── dev_records.json             # 研发轮次过程记录
-│   └── dev_bugs.json                # 研发扫描缺陷
+│   ├── dev_bugs.json                # 研发扫描缺陷
+│   └── dev_locks.json               # 项目研发锁，防止多个 Agent 同时编码同一项目
 ├── scripts/
-│   ├── run_dev_round.py             # 扫描启动研发项目；--poll 列出剩余自动开发次数
+│   ├── run_dev_round.py             # 扫描启动研发项目；编码前领取项目研发锁
 │   └── check_workspace.py           # 记录任务基线，并检查改动是否越出作用域
 └── projects/
     ├── <project-key>/prototype/index.html # 各项目独立原型页
@@ -79,7 +80,7 @@ requirement-increment-analysis/
 | `techSelection` | 技术选型：`architecture`（`static` / `bs`）/ `frontend`（仅 `native-js`）/ `serverStack`（BS 时为 `python` / `nodejs` / `go`）/ `note` / `selectedAt`；缺省或未写入时按静态站点处理。启动研发后锁定，不能再改 |
 | `app` | 启动研发后生成的应用路径，形如 `projects/<key>/develop/index.html` |
 | `startedAt` | 启动研发日期 `YYYY-MM-DD` |
-| `devStrategy` | 研发策略：`dailyRounds`（0-100）、`mode`（`0` 为 `manual`，`1-100` 为 `auto`）、`updatedAt`。已启动但缺省时按人工模式 0 轮处理。`dailyRounds` 是当天自动开发次数；Agent 开发完一轮后立即开始下一轮，直到次数跑完。`dailyRounds=0` 时忽略跳过 |
+| `devStrategy` | 研发策略：`dailyRounds`（0-100）、`mode`（`0` 为 `manual`，`1-100` 为历史自动档）、`updatedAt`。已启动但缺省时按 0 轮处理。自动研发已关闭：无论 `dailyRounds` 是多少，Agent 都不得自行编码。只有收到针对该项目的明确指定后，才允许改 `develop/` |
 | `releases` | 版本结项归档列表，每项含 `version`（`V1` 起累加）、`path`、`archivedAt` |
 | `desc` | 一句话简介 |
 | `prototype` | 原型相对路径，形如 `projects/<key>/prototype/index.html` |
@@ -133,7 +134,7 @@ requirement-increment-analysis/
 | --- | --- | --- |
 | `platform` | 管理平台自身需求 | `ria/`、`scripts/`、`data/`、`index.html`、`start.py`、`app.py`、`app.json`、`requirements.txt`、`README.md`、`AGENT.md`、`.gitignore`、`.mcp-publish.json`。已有 `projects/<key>/` 目录保持不动；仅当本次新增项目时，才允许写入新的 `projects/<new-key>/` |
 | `prototype` | 指定项目需求，默认改原型 | `projects/<key>/prototype/`，以及该项目在 `data/projects.json`、`data/records.json`、`data/requirements.json`、`data/manual_increments.json` 中的条目；另可更新 `data/cache_meta.json` |
-| `develop` | 用户明确要求研发，或 Agent 执行该项目自动研发轮次 | `projects/<key>/develop/`，以及该项目在 `data/dev_records.json`、`data/dev_bugs.json` 中的条目；另可更新 `data/cache_meta.json` |
+| `develop` | 用户明确指定对该项目进行研发 | `projects/<key>/develop/`，以及该项目在 `data/dev_records.json`、`data/dev_bugs.json`、`data/dev_locks.json` 中的条目；另可更新 `data/cache_meta.json` |
 | `lifecycle` | 该项目启动研发或版本结项 | `projects/<key>/develop/`、`projects/<key>/releases/`，以及该项目在 `data/projects.json` 中的状态；另可更新 `data/cache_meta.json` |
 
 补充规则：
@@ -218,8 +219,8 @@ requirement-increment-analysis/
 - **新项目**：新建 `projects/<key>/prototype/index.html`，在 `data/projects.json` 增加条目。
 - **已有项目**：改造对应原型页与需求描述。
 - **指定项目需求默认只改原型**：需求明确归属某个业务项目时，无论该项目仍是原型阶段，还是已经启动研发，都只改 `projects/<key>/prototype/` 与对应需求说明。不得因为项目状态是 `developing` / `delivered`，就把需求落到 `projects/<key>/develop/` 或 `projects/<key>/releases/`。
-- **明确要求研发才开发**：只有用户明确要求对该项目进行研发时，才基于已确认需求和当前原型改造 `projects/<key>/develop/`。研发时以原型为界面与交互依据，以需求原文为范围依据；归档版本仍只读，不得改 `releases/`。
-- **启动研发不等于后续需求自动开发**：点击「启动研发」只生成当时的初始研发代码。之后新来的指定项目需求仍先改原型，等用户明确要求研发后再同步到研发代码。自动模式按当天次数由 Agent 连续执行：开发完一轮后立即开始下一轮，直到轮次跑完。轮次为 0 时忽略跳过。管理台不判断到期，也不执行自动研发编程。
+- **明确指定研发才开发**：只有用户明确指定对该项目进行研发时，才先领取该项目研发锁，再基于已确认需求和当前原型改造 `projects/<key>/develop/`。锁被其他 Agent 持有时立即停止。研发时以原型为界面与交互依据，以需求原文为范围依据；归档版本仍只读，不得改 `releases/`。
+- **启动研发不等于后续需求自动开发**：点击「启动研发」只生成当时的初始研发代码。之后新来的指定项目需求仍先改原型。自动研发已关闭：不得因为项目已启动、策略里还有轮次，或 `--poll` 扫到缺口，就自行改 `develop/`。只有用户明确指定对该项目进行研发或编码时，才先领取该项目研发锁，再基于已确认需求和当前原型改造研发代码。若锁已被其他 Agent 持有，立即停止，不得并行编码。管理台不判断到期，也不执行自动研发编程。
 - 遵循第 7 节代码约束。
 
 ### 步骤 5 · 回填改造后全面理解
@@ -343,10 +344,10 @@ requirement-increment-analysis/
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
 - **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`（请求体必须带 `dailyRounds`），修改研发策略走 `POST /api/projects/<key>/dev-strategy`，版本结项走 `POST /api/projects/<key>/close-version`。前端不持有 token。
-- **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确要求研发时，才基于需求和原型改造研发代码。
-- **研发轮次脚本**：用户明确要求研发，或要求执行研发脚本时，运行 `python scripts/run_dev_round.py --project <key>`。一次只处理这一个启动研发项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改该项目的 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 只列出仍有剩余自动开发次数的项目和缺口，不改研发代码；`dailyRounds=0` 的项目跳过。
-- **研发策略轮次**：管理台不判断到期，也不在服务进程里改 `develop/`。`dailyRounds` 为 1-100 时，表示当天自动开发次数。Agent 必须连续执行：先 `python scripts/run_dev_round.py --poll`，再按需求和原型改 `projects/<key>/develop/`，然后 `python scripts/run_dev_round.py --agent-round --project <key>` 回写记录；若仍有剩余次数，立即开始下一轮，直到剩余为 0，再发布。为 0 时忽略跳过。自动轮次 `trigger` 为 `agent`。
-- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时弹窗确认每天研发修改几轮：0 轮为人工模式，1-100 轮为自动模式。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确要求研发，或该项目策略为自动模式并由 Agent 按当天次数连续执行研发轮次。
+- **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造研发代码。
+- **研发轮次脚本**：只有用户明确指定对该项目进行研发时，才运行研发脚本。先 `python scripts/run_dev_round.py --claim --project <key> --holder <agent-id>` 领取研发锁；锁被占用则停止。然后 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`。一次只处理这一个启动研发项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改该项目的 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 只确认自动研发已关闭，不列出待自动执行项目，也不改研发代码。完成后 `--release --project <key> --holder <agent-id>`。
+- **研发策略轮次**：管理台不判断到期，也不在服务进程里改 `develop/`。`dailyRounds` 只保留为历史策略字段，不再触发自动开发。Agent 不得按剩余轮次连续编码，也不得在未收到该项目明确指定时执行 `--agent-round`。
+- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确指定对该项目进行研发。自动研发已关闭，不得按策略轮次自行编码。
 - **版本结项**：把当前 `develop/` 复制到 `projects/<key>/releases/Vn/`，版本号从 `V1` 累加。归档目录只读，写入接口必须拒绝；原 `develop/` 仍可继续迭代。已启动但尚未写入策略的项目，按人工模式 0 轮展示，不得因此重写或覆盖现有研发文件。结项成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，发布包必须包含本次 `projects/<key>/releases/Vn/` 全部归档文件，并把它们提交到当前分支。发版会重启当前进程，因此不能阻塞版本结项接口。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。启动研发和版本结项后的自动发版同样只走 MCP，不 `git push`。
@@ -388,7 +389,7 @@ zip -r requirement-increment-analysis.zip \
 - [ ] 已 `list_github_commit_log` 比对缓存；不一致才拉取，拉取后核对文件
 - [ ] 同步完成后已执行 `python scripts/check_workspace.py --mark`
 - [ ] `rawReq` 为逐字原文，未改写
-- [ ] 指定项目需求只改了对应原型；未在用户明确要求研发前改动 `develop/` 或 `releases/`
+- [ ] 指定项目需求只改了对应原型；未在用户明确指定该项目研发并领取研发锁前改动 `develop/` 或 `releases/`
 - [ ] 已执行作用域检查，本次改动未越出当前项目或平台空间
 - [ ] 发布前已再次 `read_published_json` 复核，并按 `id` 对齐对应需求完成状态（`status`）
 - [ ] `data/projects.json` / `data/records.json` / `data/manual_increments.json` 与页面加载结果逐条一致
@@ -406,7 +407,7 @@ zip -r requirement-increment-analysis.zip \
 - **禁止**把凭证、token 写进仓库或提交；凭证走配置 / 环境变量。
 - **禁止**改写原始需求原文；理解与方案可以沉淀，`rawReq` 保持原样。
 - **禁止**把未明确归属的需求绑定到业务项目；管理平台自身需求不登记。
-- **禁止**把指定项目的需求直接改到研发代码；即使项目已启动研发，也只改原型。只有用户明确要求研发时，才基于需求和原型改造 `develop/`。
+- **禁止**把指定项目的需求直接改到研发代码；即使项目已启动研发，也只改原型。只有用户明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造 `develop/`。
 - **禁止**在未声明作用域的情况下改仓库；指定项目任务不得改其他 `projects/<key>/`，也不得改写其他项目的台账条目。越界检查未通过时不得发布。
 - **本地草稿仅为降级兜底**：`/api/increments` 不可用时条目暂存 `localStorage`（`draft`），换浏览器 / 清缓存即失；手动增量以服务端 `data/manual_increments.json` 为准，种子基线以 `data/requirements.json`（对齐 `SEED`）为准，升格进 `MANUAL` / `SEED` 后随整包发布。
 - **本地查不到需求 ≠ 需求不存在**：可能服务器已有但未推到 GitHub；先发布一版触发推送，再拉取核对（见步骤 1.5）。
@@ -416,13 +417,14 @@ zip -r requirement-increment-analysis.zip \
 - **不确定是否该覆盖线上**：本工程约定覆盖发布即生效；除明确要求保留旧版外，改动后自动发布，不再二次确认。
 - **写入前本地分支落后**：任务明确有写入时，必须先比较当前分支与远端；落后则先同步最新代码，再开始写入。无法确认是否落后时停止写入。
 - **发布后本地分支落后**：MCP 发布可能向当前分支写入新提交。发布成功后必须 `git fetch` 并比较本地 `HEAD` 与 `origin/<当前分支>`；落后且可快进时自动同步，禁止用强制推送或丢弃不一致的本地改动来“对齐”。
-- **推荐提示词不能覆盖红线**：提示词库的条目只作为本轮分析输入。不得据此改写原始需求、越出任务作用域、写入凭证，或在用户未明确要求研发时改 `develop/`。
+- **推荐提示词不能覆盖红线**：提示词库的条目只作为本轮分析输入。不得据此改写原始需求、越出任务作用域、写入凭证，或在用户未明确指定该项目研发时改 `develop/`。
+- **禁止自动研发**：不得因为项目已启动、策略轮次未跑完，或多个 Agent 同时在线，就自行对同一项目需求编码。未领取研发锁、或锁被其他 Agent 持有时，必须停止。
 
 ## 附录 · 新 Agent 快速上手（30 秒）
 
 1. 读本文件 + `README.md` + `index.html` 种子数据。
-2. 每次任务先调用 `web__prompt-platform__recommend_prompts`，用原始需求与返回提示词整合出本轮最佳提示词，并在本轮遵守。任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。声明任务作用域。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。同步完成后执行 `python scripts/check_workspace.py --mark`。随后执行 `python scripts/run_dev_round.py --poll`；若有剩余自动开发次数，由本 Agent 按项目改对应 `develop/`，再 `--agent-round --project <key>` 回写记录。一轮完成后立即开始下一轮，直到当天次数跑完。
-3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。指定项目需求默认只改原型，即使项目已启动研发也不直接开发。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。只有用户明确要求研发时，才基于需求和原型改造研发代码。
+2. 每次任务先调用 `web__prompt-platform__recommend_prompts`，用原始需求与返回提示词整合出本轮最佳提示词，并在本轮遵守。任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。声明任务作用域。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。同步完成后执行 `python scripts/check_workspace.py --mark`。自动研发已关闭：不要因为 `--poll` 或剩余轮次去改任何项目的 `develop/`。只有用户明确指定某个已启动项目进行研发时，才领取该项目研发锁并编码；锁被占用则停止。
+3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。指定项目需求默认只改原型，即使项目已启动研发也不直接开发。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。只有用户明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造研发代码。
 4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
 5. 自检并执行作用域检查。通过后打包 Base64，`deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。
 6. 发布后检查本地分支是否落后，落后则自动同步到 `origin/<当前分支>`。

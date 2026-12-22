@@ -7,6 +7,7 @@ import re
 from datetime import datetime
 from typing import Any
 
+from ria.dev_lock import require_project_lock
 from ria.develop import list_projects, normalize_dev_strategy, normalize_status
 from ria.store import (
     ROOT,
@@ -317,11 +318,19 @@ def _upsert_bugs(project_key: str, analysis: dict[str, Any], resolved: bool) -> 
     return [item for item in bugs if item.get("projectKey") == project_key]
 
 
-def record_agent_round(project_key: str) -> dict[str, Any]:
+def record_agent_round(project_key: str, holder: str = "") -> dict[str, Any]:
     key = (project_key or "").strip()
     if not key:
         raise StoreError("请指定要记录的项目")
-    return run_dev_round(project_key=key, dry_run=True, trigger="agent", respect_strategy=True, agent_record=True)
+    require_project_lock(key, holder)
+    return run_dev_round(
+        project_key=key,
+        dry_run=True,
+        trigger="agent",
+        respect_strategy=False,
+        agent_record=True,
+        holder=holder,
+    )
 
 
 def run_dev_round(
@@ -330,13 +339,19 @@ def run_dev_round(
     trigger: str = "script",
     respect_strategy: bool = False,
     agent_record: bool = False,
+    holder: str = "",
 ) -> dict[str, Any]:
     started = _now()
+    key = (project_key or "").strip()
+    if not key:
+        raise StoreError("请传入项目 key，一次只处理一个项目")
+    if not dry_run or agent_record:
+        require_project_lock(key, holder)
     developing = [
         item
         for item in list_projects()
         if normalize_status(str(item.get("status") or "")) == "developing"
-        and (not project_key or item.get("key") == project_key)
+        and item.get("key") == key
     ]
     rounds = []
     skipped = []
@@ -364,9 +379,9 @@ def run_dev_round(
                 actions.append(
                     {
                         "kind": "agent",
-                        "title": "Agent 已执行自动研发",
+                        "title": "Agent 已按指定完成研发",
                         "status": "recorded",
-                        "detail": "自动研发编程由 Agent 完成，本记录只回写扫描结果",
+                        "detail": "编码仅在收到该项目的明确指定并领取研发锁后执行，本记录只回写扫描结果",
                         "files": [],
                     }
                 )

@@ -38,6 +38,7 @@ PROJECT_LEDGERS = {
     "develop": {
         "data/dev_records.json",
         "data/dev_bugs.json",
+        "data/dev_locks.json",
         "data/cache_meta.json",
     },
     "lifecycle": {
@@ -52,6 +53,7 @@ LEDGER_SPECS = {
     "data/manual_increments.json": ("records", "projectKey"),
     "data/dev_records.json": ("records", "projectKey"),
     "data/dev_bugs.json": ("bugs", "projectKey"),
+    "data/dev_locks.json": ("locks", "projectKey"),
 }
 
 

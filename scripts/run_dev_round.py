@@ -11,27 +11,52 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from ria.dev_lock import claim_project, lock_snapshot, release_project
 from ria.dev_poll import poll_once
 from ria.dev_round import record_agent_round, run_dev_round
+from ria.store import StoreError
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="扫描启动研发项目，分析需求与原型落地情况并开发应用代码")
-    parser.add_argument("--project", default="", help="指定项目 key；写入或回写记录时必须传入，--poll 可不传以列出全部剩余次数")
+    parser = argparse.ArgumentParser(description="扫描启动研发项目；编码前必须收到该项目的明确指定并领取研发锁")
+    parser.add_argument("--project", default="", help="指定项目 key；写入、回写记录或领取锁时必须传入")
+    parser.add_argument("--holder", default="", help="当前 Agent 持有者标识；领取、释放或编码时必须传入")
+    parser.add_argument("--note", default="", help="领取研发锁时的说明，可写本次指定原文摘要")
     parser.add_argument("--dry-run", action="store_true", help="只扫描分析并写记录，不改研发代码")
-    parser.add_argument("--poll", action="store_true", help="列出仍有剩余自动开发次数的项目，供 Agent 连续执行；轮次为 0 的项目跳过")
-    parser.add_argument("--agent-round", action="store_true", help="Agent 完成自动研发后回写过程记录")
+    parser.add_argument("--poll", action="store_true", help="确认自动研发已关闭；不再列出待自动执行的项目")
+    parser.add_argument("--agent-round", action="store_true", help="Agent 按指定完成研发后回写过程记录")
+    parser.add_argument("--claim", action="store_true", help="领取指定项目的研发锁，防止多个 Agent 同时编码")
+    parser.add_argument("--release", action="store_true", help="释放自己持有的项目研发锁")
+    parser.add_argument("--locks", action="store_true", help="查看当前仍有效的项目研发锁")
     args = parser.parse_args()
     project_key = args.project.strip()
-    if not args.poll and not project_key:
-        print(json.dumps({"ok": False, "message": "请传入 --project，一次只处理一个项目"}, ensure_ascii=False, indent=2))
-        return 2
-    if args.poll:
-        result = poll_once(project_key=project_key)
-    elif args.agent_round:
-        result = record_agent_round(project_key)
-    else:
-        result = run_dev_round(project_key=project_key, dry_run=args.dry_run)
+    holder = args.holder.strip()
+    try:
+        if args.locks:
+            result = lock_snapshot()
+        elif args.poll:
+            result = poll_once(project_key=project_key)
+        elif args.claim:
+            if not project_key or not holder:
+                raise StoreError("领取研发锁时必须传入 --project 和 --holder")
+            result = claim_project(project_key, holder, args.note)
+        elif args.release:
+            if not project_key or not holder:
+                raise StoreError("释放研发锁时必须传入 --project 和 --holder")
+            result = release_project(project_key, holder)
+        elif not project_key:
+            raise StoreError("请传入 --project，一次只处理一个项目")
+        elif args.agent_round:
+            if not holder:
+                raise StoreError("回写研发记录前必须传入 --holder，并已领取该项目研发锁")
+            result = record_agent_round(project_key, holder)
+        else:
+            if not args.dry_run and not holder:
+                raise StoreError("执行编码前必须传入 --holder，并已领取该项目研发锁")
+            result = run_dev_round(project_key=project_key, dry_run=args.dry_run, holder=holder)
+    except StoreError as exc:
+        print(json.dumps({"ok": False, "message": str(exc)}, ensure_ascii=False, indent=2))
+        return 2 if exc.status_code == 422 else 3
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 

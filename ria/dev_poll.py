@@ -61,15 +61,9 @@ def project_round_state(project: dict[str, Any]) -> dict[str, Any]:
         state["remaining"] = 0
         state["reason"] = "not-developing"
         return state
-    if daily_rounds <= 0:
-        state["skip"] = True
-        state["remaining"] = 0
-        state["reason"] = "dailyRounds=0"
-        return state
-    if remaining <= 0:
-        state["reason"] = "quota-reached"
-        return state
-    state["reason"] = "remaining"
+    state["skip"] = True
+    state["remaining"] = 0
+    state["reason"] = "auto-disabled"
     return state
 
 
@@ -84,6 +78,7 @@ def poll_snapshot() -> dict[str, Any]:
         "executor": "agent",
         "projects": projects,
         "pending": pending,
+        "autoDisabled": True,
     }
 
 
@@ -125,5 +120,6 @@ def poll_once(project_key: str = "") -> dict[str, Any]:
         "pending": pending,
         "skipped": skipped,
         "done": done,
-        "message": "每天轮次是当天自动开发次数。Agent 开发完一轮后立即开始下一轮，直到剩余轮次为 0。管理台不判断到期。",
+        "autoDisabled": True,
+        "message": "自动研发已关闭。启动研发的项目只有收到针对该项目的明确指定后才执行编码，避免多个 Agent 同时改同一项目。",
     }
