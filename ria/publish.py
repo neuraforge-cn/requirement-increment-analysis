@@ -6,6 +6,9 @@ import base64
 import io
 import json
 import os
+import shutil
+import subprocess
+import tempfile
 import urllib.error
 import urllib.request
 import zipfile
@@ -38,9 +41,10 @@ INCLUDE = [
     "projects",
     "scripts",
 ]
-SKIP_PARTS = {".git", ".venv", "__pycache__", "assets"}
-SKIP_SUFFIX = {".zip", ".png", ".pyc", ".env"}
+SKIP_PARTS = {".git", ".venv", "__pycache__", "assets", "node_modules", "target", ".gradle"}
+SKIP_SUFFIX = {".zip", ".png", ".pyc", ".env", ".class", ".jar", ".war", ".ear", ".exe"}
 SKIP_NAMES = {"mcp_runtime.json", ".dev_locks.lock"}
+COMPILED_STACKS = {"nodejs", "go", "java"}
 DEFAULT_MCP_URL = "http://8.145.62.249:9410/mcp"
 LOCAL_MCP_URL = "http://127.0.0.1:9410/mcp"
 DEFAULT_PROJECT = "requirement-increment-analysis"
@@ -151,7 +155,9 @@ def publish_ready() -> bool:
 def _should_skip(path) -> bool:
     if any(part in SKIP_PARTS for part in path.parts):
         return True
-    return path.suffix.lower() in SKIP_SUFFIX
+    if path.suffix.lower() in SKIP_SUFFIX:
+        return True
+    return path.name == "app" and path.parent.name in {"develop", "server"}
 
 
 def _write_archive_file(archive: zipfile.ZipFile, file_path: Path, arcname: str) -> None:
@@ -378,6 +384,9 @@ def publish_after_start_dev(project_key: str) -> dict[str, Any]:
     try:
         result = publish_workspace(f"{project_key} 启动研发后发版")
         result["message"] = "已完成发版"
+        compiled = publish_compiled_after_dev(project_key, f"{project_key} 启动研发后单独发布")
+        if compiled.get("needed"):
+            result["compiledPublish"] = compiled
         return result
     except StoreError as exc:
         return {"ok": False, "message": str(exc)}
@@ -391,6 +400,254 @@ def publish_after_close_version(project_key: str, version: str) -> dict[str, Any
         result = publish_workspace(f"{project_key} 版本结项 {version} 后发版", required)
         result["message"] = "已完成发版"
         result["version"] = version
+        compiled = publish_compiled_after_dev(project_key, f"{project_key} 版本结项 {version} 后单独发布")
+        if compiled.get("needed"):
+            result["compiledPublish"] = compiled
         return result
     except StoreError as exc:
         return {"ok": False, "message": str(exc)}
+
+
+def compiled_server_stack(project_key: str) -> str:
+    from ria.develop import get_project, normalize_tech_selection
+
+    project = get_project(project_key)
+    selection = normalize_tech_selection(project.get("techSelection"))
+    if str(selection.get("architecture") or "") != "bs":
+        return ""
+    stack = str(selection.get("serverStack") or "")
+    return stack if stack in COMPILED_STACKS else ""
+
+
+def _compiled_site_name(project_key: str) -> str:
+    return f"ria-{project_key}"
+
+
+def _copy_develop_source(src: Path, dst: Path) -> None:
+    def ignore(directory: str, names: list[str]) -> set[str]:
+        skipped: set[str] = set()
+        folder = Path(directory)
+        for name in names:
+            lower = name.lower()
+            if name in SKIP_PARTS or name in {"target", "node_modules", ".gradle"}:
+                skipped.add(name)
+            elif lower.endswith(tuple(SKIP_SUFFIX)):
+                skipped.add(name)
+            elif name == "app" and folder.name in {"develop", "server"}:
+                skipped.add(name)
+        return skipped
+
+    shutil.copytree(src, dst, ignore=ignore)
+
+
+def _run_build(command: list[str], cwd: Path, env: dict[str, str] | None = None) -> None:
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(cwd),
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=180,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise StoreError("编译工具不可用", 500) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise StoreError("编译超时", 500) from exc
+    if completed.returncode != 0:
+        raise StoreError("编译失败", 500)
+
+
+def _prepare_compiled_site(project_key: str, stack: str, work: Path) -> dict[str, Any]:
+    develop = ROOT / "projects" / project_key / "develop"
+    if not (develop / "index.html").is_file():
+        raise StoreError("研发应用尚未生成", 404)
+    _copy_develop_source(develop, work)
+    app_json: dict[str, Any]
+    if stack == "nodejs":
+        server = work / "server" / "server.js"
+        if not server.is_file():
+            raise StoreError("Node.js 服务端代码缺失", 404)
+        app_json = {"runtime": "node", "command": ["node", "server/server.js"]}
+    elif stack == "go":
+        source = work / "server"
+        if not (source / "main.go").is_file():
+            raise StoreError("Go 服务端代码缺失", 404)
+        env = os.environ.copy()
+        env["GOOS"] = "linux"
+        env["GOARCH"] = "amd64"
+        env["CGO_ENABLED"] = "0"
+        _run_build(["go", "build", "-o", str(work / "app"), "."], source, env)
+        app_json = {"runtime": "go", "command": ["./app"]}
+    elif stack == "java":
+        pom = work / "server" / "pom.xml"
+        if not pom.is_file():
+            raise StoreError("Java 服务端代码缺失", 404)
+        mvn = "mvn.cmd" if os.name == "nt" else "mvn"
+        _run_build([mvn, "-q", "-DskipTests", "package"], work / "server")
+        jars = sorted((work / "server" / "target").glob("*.jar"))
+        jars = [item for item in jars if not item.name.endswith("-sources.jar")]
+        if not jars:
+            raise StoreError("Java 编译产物缺失", 500)
+        shutil.copy2(jars[0], work / "app.jar")
+        shutil.rmtree(work / "server" / "target", ignore_errors=True)
+        app_json = {"runtime": "java", "command": ["java", "-jar", "app.jar"]}
+    else:
+        raise StoreError("当前技术栈不需要单独发布", 422)
+    (work / "app.json").write_text(json.dumps(app_json, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return app_json
+
+
+def pack_compiled_project(project_key: str) -> bytes:
+    stack = compiled_server_stack(project_key)
+    if not stack:
+        raise StoreError("当前技术栈不需要单独发布", 422)
+    with tempfile.TemporaryDirectory(prefix="ria-compiled-") as tmp:
+        work = Path(tmp) / "site"
+        work.mkdir()
+        _prepare_compiled_site(project_key, stack, work)
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for file_path in work.rglob("*"):
+                if file_path.is_file():
+                    archive.write(file_path, file_path.relative_to(work).as_posix())
+        payload = buffer.getvalue()
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        names = set(archive.namelist())
+    if "app.json" not in names or "index.html" not in names:
+        raise StoreError("独立发布包缺少启动文件", 500)
+    if any(name.startswith("server/target/") or name.endswith(".class") for name in names):
+        raise StoreError("独立发布包包含非运行必需的构建目录", 500)
+    return payload
+
+
+def _decode_tool_payload(parsed: dict[str, Any]) -> dict[str, Any]:
+    if parsed.get("error"):
+        raise StoreError("发版失败", 502)
+    result = parsed.get("result") if isinstance(parsed.get("result"), dict) else parsed
+    content = result.get("content") if isinstance(result, dict) else None
+    payload = result if isinstance(result, dict) else {}
+    if isinstance(content, list) and content and isinstance(content[0], dict) and content[0].get("text"):
+        try:
+            decoded = json.loads(str(content[0]["text"]))
+            if isinstance(decoded, dict):
+                payload = decoded
+        except json.JSONDecodeError:
+            payload = {"raw": str(content[0]["text"])[:200]}
+    return payload
+
+
+def _call_mcp_tool(token: str, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    meta = _publish_meta()
+    last_error: Exception | None = None
+    for mcp_url in _mcp_urls(meta):
+        try:
+            session, _ = _rpc(
+                mcp_url,
+                token,
+                "initialize",
+                {
+                    "protocolVersion": "2024-11-05",
+                    "capabilities": {},
+                    "clientInfo": {"name": "ria-compiled-publish", "version": "1.0"},
+                },
+                timeout=30,
+            )
+            _rpc(mcp_url, token, "notifications/initialized", notify=True, session=session, timeout=30)
+            _, parsed = _rpc(
+                mcp_url,
+                token,
+                "tools/call",
+                {"name": name, "arguments": arguments},
+                session=session,
+                timeout=180,
+            )
+            return _decode_tool_payload(parsed)
+        except StoreError as exc:
+            last_error = exc
+        except Exception as exc:
+            last_error = StoreError("发版失败", 502)
+            last_error.__cause__ = exc
+    if isinstance(last_error, StoreError):
+        raise last_error
+    raise StoreError("发版失败", 502)
+
+
+def _existing_site_git(token: str, project_name: str) -> dict[str, str]:
+    try:
+        payload = _call_mcp_tool(token, "list_static_services", {})
+    except StoreError:
+        return {}
+    items = payload if isinstance(payload, list) else payload.get("services") or payload.get("items") or []
+    if isinstance(payload, dict) and not items:
+        raw = payload.get("raw")
+        if isinstance(raw, str):
+            return {}
+        # list_static_services may return concatenated objects; fall back to scanning text fields
+        text = json.dumps(payload, ensure_ascii=False)
+        if project_name not in text:
+            return {}
+    if isinstance(items, list):
+        for item in items:
+            if isinstance(item, dict) and item.get("project_name") == project_name:
+                return {
+                    "branch": str(item.get("branch") or ""),
+                    "git_url": str(item.get("git_url") or ""),
+                }
+    return {}
+
+
+def publish_compiled_project(project_key: str, note: str) -> dict[str, Any]:
+    """Publish a Node/Go/Java develop tree as its own MCP web site."""
+    from ria.develop import get_project
+
+    stack = compiled_server_stack(project_key)
+    if not stack:
+        return {"ok": True, "needed": False, "message": "当前技术栈不需要单独发布"}
+    token = mcp_token()
+    if not token:
+        raise StoreError("未配置发版凭证", 503)
+    project = get_project(project_key)
+    site_name = _compiled_site_name(project_key)
+    archive = pack_compiled_project(project_key)
+    arguments: dict[str, Any] = {
+        "project_name": site_name,
+        "archive_base64": base64.b64encode(archive).decode("ascii"),
+        "description": str(project.get("name") or project_key),
+        "note": note,
+    }
+    existing = _existing_site_git(token, site_name)
+    if existing.get("branch") and existing.get("git_url"):
+        arguments["branch"] = existing["branch"]
+        arguments["git_url"] = existing["git_url"]
+    payload = _call_mcp_tool(token, "deploy_web_project", arguments)
+    action = str(payload.get("action") or "")
+    if action not in {"create", "update"}:
+        message = str(payload.get("message") or payload.get("raw") or "发版失败")
+        if stack == "java":
+            raise StoreError("Java 项目独立发布失败，发布平台当前仅支持 node、go、python 运行时", 502)
+        raise StoreError(message[:180] or "发版失败", 502)
+    return {
+        "ok": True,
+        "needed": True,
+        "action": action,
+        "project_name": site_name,
+        "public_url": payload.get("public_url") or "",
+        "runtime": payload.get("runtime") or stack,
+        "status": payload.get("status") or "",
+        "branch": payload.get("branch") or existing.get("branch") or "",
+        "git_url": payload.get("git_url") or existing.get("git_url") or "",
+    }
+
+
+def publish_compiled_after_dev(project_key: str, note: str) -> dict[str, Any]:
+    """Publish the compiled project site after development, without raising to callers."""
+    try:
+        if not compiled_server_stack(project_key):
+            return {"ok": True, "needed": False}
+        result = publish_compiled_project(project_key, note)
+        result["message"] = "已单独发布该项目站点"
+        return result
+    except StoreError as exc:
+        return {"ok": False, "needed": True, "message": str(exc)}

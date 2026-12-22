@@ -30,14 +30,20 @@
     {
       "id": "nodejs",
       "name": "Node.js",
-      "note": "服务端使用 Node.js 标准库，不引入 npm 依赖。"
+      "note": "服务端使用 Node.js 标准库，不引入 npm 依赖。开发后不提交 node_modules，开发完成后单独发布该项目站点。"
     },
     {
       "id": "go",
       "name": "Go",
-      "note": "服务端使用 Go 标准库，不引入第三方模块。"
+      "note": "服务端使用 Go 标准库，不引入第三方模块。开发后不提交编译产物，开发完成后单独发布该项目站点。"
+    },
+    {
+      "id": "java",
+      "name": "Java",
+      "note": "服务端使用 Java 标准库。开发后不提交 target、class、jar 等非源代码文件，开发完成后单独发布该项目站点。"
     }
   ],
+  "compiledServerStack": ["nodejs", "go", "java"],
   "forbiddenFrontend": [
     "vue",
     "react",

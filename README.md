@@ -28,8 +28,9 @@
 - **启动研发**：项目状态分为原型阶段、启动研发、已交付；默认按静态站点启动。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，也不再显示启动按钮。原型放在 `projects/<key>/prototype/`，启动后把可运行研发代码生成到 `projects/<key>/develop/`，并立即调用 MCP 发版一次，避免后续整包发布覆盖掉线上新生成的研发文件。启动后可改研发策略，也可做版本结项。启动只生成初始研发代码，后续需求仍先改原型。
 - **指定后才编码**：已启动研发的项目，只有收到针对该项目的明确指定后才执行编码。多个 Agent 同时在线时，必须先向线上管理台服务领取项目研发锁；锁被占用则停止，避免对同一项目需求并行开发。管理台服务不改研发代码。过程写入研发记录。
 - **研发锁 MCP**：本服务在 `/mcp` 提供 Streamable HTTP MCP，供 `model-site-monitor` 发现并代理。调用方必须使用代理工具：`web__requirement-increment-analysis__ria_get_dev_status`、`web__requirement-increment-analysis__ria_list_dev_locks`、`web__requirement-increment-analysis__ria_claim_dev_lock`、`web__requirement-increment-analysis__ria_renew_dev_lock`、`web__requirement-increment-analysis__ria_require_dev_lock`、`web__requirement-increment-analysis__ria_release_dev_lock`。锁由线上服务原子写入 `data/dev_locks.json`。
-- **技术选型**：全部默认静态站点，并以标签展示架构与前端。原型阶段可点「技术选型」改为 BS 架构，再选择 Python / Node.js / Go。启动研发后锁定选型，不再显示修改按钮。静态站点不需要选择服务端技术栈。前端仅允许原生 HTML/JS，禁止使用需要 node_modules 依赖的语言或框架。
+- **技术选型**：全部默认静态站点，并以标签展示架构与前端。原型阶段可点「技术选型」改为 BS 架构，再选择 Python / Node.js / Go / Java。启动研发后锁定选型，不再显示修改按钮。静态站点不需要选择服务端技术栈。前端仅允许原生 HTML/JS，禁止使用需要 node_modules 依赖的语言或框架。Node.js、Go、Java 开发后不提交 `node_modules`、Go 编译产物、Java `target` / `*.class` / `*.jar` 等非源代码文件。
 - **版本结项**：把当前 `projects/<key>/develop/` 复制到 `projects/<key>/releases/V1/` 起累加归档。归档版本研发代码不允许变更，原研发目录仍可继续迭代。结项成功后立即调用 MCP 发版，把归档文件提交到当前分支。
+- **编译型项目独立发布**：Node.js、Go、Java 项目在启动研发、开发完成或版本结项后，自动把该项目 `develop/` 打成独立 Web 包，调用 MCP `deploy_web_project` 以 `ria-<key>` 单独发布。发布包只带运行所需文件；Go 需生成 Linux 可执行文件，Java 需生成可运行 jar，这些产物不写入 git。也可执行 `python scripts/publish_compiled_project.py --project <key>`。
 - **研发轮次脚本**：只有明确指定某个已启动项目后，才先通过 `model-site-monitor` 代理工具领取锁。执行 `python scripts/run_dev_round.py --claim --project <key> --holder <agent-id>`。编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验当前 holder 持锁，再执行 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`。脚本默认调用 `model-site-monitor` 上的代理工具。一次只处理这一个项目，对照需求与原型检查研发应用落地情况，对未实现需求或未解决缺陷改 `projects/<key>/develop/`，并把过程写入 `data/dev_records.json`。`--poll` 只确认自动研发已关闭。完成后 `--release`。`--local` 只用于本机调试。管理台已启动项目可点「研发记录」查看当前锁状态。
 - **三段式记录**：原始需求（原文）→ 改造前基线快照 → 改造后全面理解。
 - **项目绑定**：需求必须明确提示归属项目后才能登记到该项目；未明确归属的，视为项目管理平台自身需求，不做登记。
@@ -75,7 +76,8 @@ requirement-increment-analysis/
 ├── scripts/
 │   ├── run_dev_round.py             # 扫描启动研发项目；编码前调用 model-site-monitor 代理工具核验研发锁
 │   ├── check_workspace.py           # 记录任务基线，并检查改动是否越出作用域
-│   └── submit_recommendation.py     # 查询推荐提示词，并回传本轮最终用到的提示词
+│   ├── submit_recommendation.py     # 查询推荐提示词，并回传本轮最终用到的提示词
+│   └── publish_compiled_project.py  # Node / Go / Java 项目开发完成后单独发布该项目站点
 ├── projects/
 │   ├── logo-generator/
 │   │   ├── prototype/index.html     # Logo 自动生成软件原型

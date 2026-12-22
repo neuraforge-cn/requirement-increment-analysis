@@ -12,8 +12,8 @@ from ria.store import ROOT, StoreError, read_json
 
 BASELINE_FILE = ROOT / ".workspace-baseline.json"
 SCOPES = {"platform", "prototype", "develop", "lifecycle"}
-SKIP_PARTS = {".git", ".venv", "__pycache__", "assets"}
-SKIP_SUFFIX = {".zip", ".png", ".pyc"}
+SKIP_PARTS = {".git", ".venv", "__pycache__", "assets", "node_modules", "target", ".gradle"}
+SKIP_SUFFIX = {".zip", ".png", ".pyc", ".class", ".jar", ".war", ".ear", ".exe"}
 SKIP_NAMES = {".workspace-baseline.json", "mcp_runtime.json", ".dev_locks.lock"}
 PLATFORM_ROOT_FILES = {
     "start.py",

@@ -9,3 +9,17 @@ __pycache__/
 data/mcp_runtime.json
 data/.*.lock
 .workspace-baseline.json
+
+# Node / Go / Java 开发后不提交非源代码文件
+node_modules/
+**/target/
+**/.gradle/
+*.class
+*.jar
+*.war
+*.ear
+*.exe
+projects/*/develop/app
+projects/*/develop/server/app
+projects/*/releases/*/app
+projects/*/releases/*/server/app

@@ -322,6 +322,22 @@ def _make_tree_readonly(path: Path) -> None:
         pass
 
 
+def _ignore_build_artifacts(directory: str, names: list[str]) -> set[str]:
+    ignored: set[str] = set()
+    folder = Path(directory)
+    for name in names:
+        lower = name.lower()
+        if name in {"target", "node_modules", ".gradle"}:
+            ignored.add(name)
+            continue
+        if lower.endswith((".class", ".jar", ".war", ".ear", ".exe")):
+            ignored.add(name)
+            continue
+        if name == "app" and folder.name in {"develop", "server"}:
+            ignored.add(name)
+    return ignored
+
+
 def copy_develop_to_release(project_key: str, version: str) -> str:
     base = project_dir(project_key)
     src = (base / "develop").resolve()
@@ -333,6 +349,6 @@ def copy_develop_to_release(project_key: str, version: str) -> str:
     if dst.exists():
         raise StoreError("该版本归档已存在", 409)
     dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dst)
+    shutil.copytree(src, dst, ignore=_ignore_build_artifacts)
     _make_tree_readonly(dst)
     return f"projects/{project_key}/releases/{version}/index.html"

@@ -598,7 +598,7 @@ GitHub token 获取：打开 https://github.com/settings/tokens 。推荐 Fine-g
 
 MCP 暂时只配置 model-site-monitor：地址 http://8.145.62.249:9410/mcp ，请求头 Authorization: Bearer &lt;MCP_TOKEN&gt;。token 从当前机器已有的 Cursor MCP 配置复制到新环境，不要贴进对话。线上页面访问使用另一枚站点 token，请求头同样是 Authorization: Bearer &lt;站点token&gt;，它和 GitHub token、MCP token 互相独立。不要配置其他 MCP 服务。
 
-每次任务先调用 web__prompt-platform__recommend_prompts，用原始需求做 scene，整合为本轮最佳提示词后，立即调用 web__prompt-platform__submit_recommendation_result 回传最终用到的提示词，再干活。客户端目录尚未列出回传工具时，对 model-site-monitor 发 tools/call，或执行 python scripts/submit_recommendation.py。指定项目默认只改原型。自动研发已关闭：只有收到针对该项目的明确指定后才改 develop。先调用 web__requirement-increment-analysis__ria_claim_dev_lock 领取该项目研发锁，编码前再调用 web__requirement-increment-analysis__ria_require_dev_lock 确认当前 holder 持锁；客户端目录尚未列出该工具时，对 model-site-monitor 发 tools/call。核验失败或锁被其他 Agent 占用时立即停止。发布走 deploy_web_project，并传入 branch=app 与上述 git 地址。发布后若本地落后，只做快进同步。</pre>
+每次任务先调用 web__prompt-platform__recommend_prompts，用原始需求做 scene，整合为本轮最佳提示词后，立即调用 web__prompt-platform__submit_recommendation_result 回传最终用到的提示词，再干活。客户端目录尚未列出回传工具时，对 model-site-monitor 发 tools/call，或执行 python scripts/submit_recommendation.py。指定项目默认只改原型。自动研发已关闭：只有收到针对该项目的明确指定后才改 develop。先调用 web__requirement-increment-analysis__ria_claim_dev_lock 领取该项目研发锁，编码前再调用 web__requirement-increment-analysis__ria_require_dev_lock 确认当前 holder 持锁；客户端目录尚未列出该工具时，对 model-site-monitor 发 tools/call。核验失败或锁被其他 Agent 占用时立即停止。服务端可选 Python、Node.js、Go、Java。Node.js、Go、Java 不提交 node_modules、target、class、jar 等非源代码文件。这类项目开发完成后自动走 MCP 单独发布该项目站点，也可执行 python scripts/publish_compiled_project.py --project <key>。平台发布走 deploy_web_project，并传入 branch=app 与上述 git 地址。发布后若本地落后，只做快进同步。</pre>
   </div>
 </div>
 
@@ -646,7 +646,7 @@ MCP 暂时只配置 model-site-monitor：地址 http://8.145.62.249:9410/mcp ，
       <h3 id="tech-modal-title">技术选型</h3>
       <button class="modal-close" id="tech-modal-close" type="button" aria-label="关闭">×</button>
     </div>
-    <p class="src-note" id="tech-modal-note">默认静态站点。可改为 BS 架构后再选择服务端技术栈。静态站点不需要选择服务端技术栈。前端固定为原生 HTML/JS。</p>
+    <p class="src-note" id="tech-modal-note">默认静态站点。可改为 BS 架构后再选择 Python、Node.js、Go 或 Java。静态站点不需要选择服务端技术栈。前端固定为原生 HTML/JS。Node.js、Go、Java 开发后不提交构建产物，开发完成后会单独发布该项目站点。</p>
     <div class="tech-form">
       <div class="form-field"><label for="tech-architecture">架构</label><select id="tech-architecture"></select><div class="err" id="err-tech-architecture"></div></div>
       <div class="form-field"><label for="tech-frontend">前端</label><div class="tech-locked" id="tech-frontend-label">原生 HTML/JS</div><select id="tech-frontend" hidden></select><div class="err" id="err-tech-frontend"></div></div>

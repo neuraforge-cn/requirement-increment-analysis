@@ -179,6 +179,8 @@ def _server_template(stack: str, project_key: str) -> tuple[str, str]:
         ("nodejs", "doc-kb-manager"): ("nodejs-dockb-server.js", "develop/server/server.js"),
         ("go", "logo-generator"): ("go-logo-server.go", "develop/server/main.go"),
         ("go", "doc-kb-manager"): ("go-dockb-server.go", "develop/server/main.go"),
+        ("java", "logo-generator"): ("java-logo-server.java", "develop/server/src/main/java/ria/app/Server.java"),
+        ("java", "doc-kb-manager"): ("java-dockb-server.java", "develop/server/src/main/java/ria/app/Server.java"),
     }
     item = mapping.get((stack, project_key))
     if not item:
@@ -209,6 +211,8 @@ def scaffold_app(project: dict[str, Any]) -> str:
         write_project_text(key, target, _template_text(template_name))
         if stack == "go":
             write_project_text(key, "develop/server/go.mod", f"module {key}-server\n\ngo 1.22\n")
+        if stack == "java":
+            write_project_text(key, "develop/server/pom.xml", _template_text("java-server-pom.xml"))
         if key == "logo-generator":
             write_project_json(key, "develop/data/logo_history.json", {"records": []})
         if key == "doc-kb-manager":

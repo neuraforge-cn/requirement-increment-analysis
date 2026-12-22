@@ -162,6 +162,7 @@ def detect_bugs(
             "python": "develop/server/app.py",
             "nodejs": "develop/server/server.js",
             "go": "develop/server/main.go",
+            "java": "develop/server/src/main/java/ria/app/Server.java",
         }.get(stack, "develop/server/app.py")
         try:
             server_text = read_project_text(key, server_rel)
@@ -234,6 +235,7 @@ def implement_project(project: dict[str, Any], analysis: dict[str, Any]) -> list
             "python": ("python-dockb-server.py", "develop/server/app.py"),
             "nodejs": ("nodejs-dockb-server.js", "develop/server/server.js"),
             "go": ("go-dockb-server.go", "develop/server/main.go"),
+            "java": ("java-dockb-server.java", "develop/server/src/main/java/ria/app/Server.java"),
         }
         template_name, target = server_map.get(stack, server_map["python"])
         write_project_text(key, target, _copy_template(template_name))
@@ -452,7 +454,12 @@ def run_dev_round(
             rounds.append(record)
         records_doc["records"] = records
         write_internal_json("data/dev_records.json", records_doc)
-    return {
+    compiled_publish = None
+    if not dry_run:
+        from ria.publish import publish_compiled_after_dev
+
+        compiled_publish = publish_compiled_after_dev(key, f"{key} 开发完成后单独发布")
+    payload = {
         "startedAt": started,
         "finishedAt": _now(),
         "projectCount": len(developing),
@@ -460,6 +467,9 @@ def run_dev_round(
         "skipped": skipped,
         "rounds": rounds,
     }
+    if compiled_publish and compiled_publish.get("needed"):
+        payload["compiledPublish"] = compiled_publish
+    return payload
 
 
 def _summary(project: dict[str, Any], analysis: dict[str, Any], actions: list[dict[str, Any]], result: str) -> str:

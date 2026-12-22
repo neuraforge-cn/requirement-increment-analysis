@@ -59,7 +59,8 @@ requirement-increment-analysis/
 ├── scripts/
 │   ├── run_dev_round.py             # 扫描启动研发项目；编码前调用 model-site-monitor 代理工具核验研发锁
 │   ├── check_workspace.py           # 记录任务基线，并检查改动是否越出作用域
-│   └── submit_recommendation.py     # 查询推荐提示词，并回传本轮最终用到的提示词
+│   ├── submit_recommendation.py     # 查询推荐提示词，并回传本轮最终用到的提示词
+│   └── publish_compiled_project.py  # Node / Go / Java 项目开发完成后单独发布该项目站点
 └── projects/
     ├── <project-key>/prototype/index.html # 各项目独立原型页
     ├── <project-key>/develop/             # 启动研发后生成的研发代码
@@ -78,7 +79,7 @@ requirement-increment-analysis/
 | `category` | 分类标签（如「品牌设计」） |
 | `owner` | 负责人 / 团队 |
 | `status` | `prototype` 原型阶段 · `developing` 启动研发 · `delivered` 已交付；历史值 `active` 视为原型阶段 |
-| `techSelection` | 技术选型：`architecture`（`static` / `bs`）/ `frontend`（仅 `native-js`）/ `serverStack`（BS 时为 `python` / `nodejs` / `go`）/ `note` / `selectedAt`；缺省或未写入时按静态站点处理。启动研发后锁定，不能再改 |
+| `techSelection` | 技术选型：`architecture`（`static` / `bs`）/ `frontend`（仅 `native-js`）/ `serverStack`（BS 时为 `python` / `nodejs` / `go` / `java`）/ `note` / `selectedAt`；缺省或未写入时按静态站点处理。启动研发后锁定，不能再改 |
 | `app` | 启动研发后生成的应用路径，形如 `projects/<key>/develop/index.html` |
 | `startedAt` | 启动研发日期 `YYYY-MM-DD` |
 | `devStrategy` | 研发策略：`dailyRounds`（0-100）、`mode`（`0` 为 `manual`，`1-100` 为历史自动档）、`updatedAt`。已启动但缺省时按 0 轮处理。自动研发已关闭：无论 `dailyRounds` 是多少，Agent 都不得自行编码。只有收到针对该项目的明确指定后，才允许改 `develop/` |
@@ -356,8 +357,9 @@ requirement-increment-analysis/
 - **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确指定对该项目进行研发、通过 `model-site-monitor` 代理工具领取研发锁，并在编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验持锁后，才基于需求和原型改造研发代码。
 - **研发轮次脚本**：只有用户明确指定对该项目进行研发时，才运行研发脚本。先通过 MCP 领取研发锁：客户端已列出工具时调用 `web__requirement-increment-analysis__ria_claim_dev_lock`；目录尚未收录时，按第 5 节对 `model-site-monitor` 发 `tools/call`。也可执行 `python scripts/run_dev_round.py --claim --project <key> --holder <agent-id>`，脚本默认走同一套 MCP 工具。锁被占用则停止。编码前必须调用 `web__requirement-increment-analysis__ria_require_dev_lock`，确认当前 holder 持有该项目锁；失败则立即停止。然后 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`，脚本会先调用 `web__requirement-increment-analysis__ria_require_dev_lock`。一次只处理这一个启动研发项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改该项目的 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 只确认自动研发已关闭，不列出待自动执行项目，也不改研发代码。完成后调用 `web__requirement-increment-analysis__ria_release_dev_lock` 或 `--release`。`--local` 只用于本机调试，不能作为多 Agent 互斥。
 - **研发策略轮次**：管理台不判断到期，也不在服务进程里改 `develop/`。`dailyRounds` 只保留为历史策略字段，不再触发自动开发。Agent 不得按剩余轮次连续编码，也不得在未收到该项目明确指定时执行 `--agent-round`。
-- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确指定对该项目进行研发。自动研发已关闭，不得按策略轮次自行编码。
+- **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go / Java，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。Node.js、Go、Java 开发后不得提交非源代码文件，`.gitignore` 必须排除 `node_modules/`、Go 编译产物、Java `target/`、`*.class`、`*.jar`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确指定对该项目进行研发。自动研发已关闭，不得按策略轮次自行编码。
 - **版本结项**：把当前 `develop/` 复制到 `projects/<key>/releases/Vn/`，版本号从 `V1` 累加。归档目录只读，写入接口必须拒绝；原 `develop/` 仍可继续迭代。已启动但尚未写入策略的项目，按人工模式 0 轮展示，不得因此重写或覆盖现有研发文件。结项成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，发布包必须包含本次 `projects/<key>/releases/Vn/` 全部归档文件，并把它们提交到当前分支。发版会重启当前进程，因此不能阻塞版本结项接口。
+- **编译型项目独立发布**：服务端技术栈为 Node.js、Go 或 Java 的项目，在启动研发、指定研发完成或版本结项后，必须再自动调用 MCP `deploy_web_project`，把该项目 `develop/` 作为独立 Web 站点发布，项目名为 `ria-<key>`。独立发布包根目录需要 `app.json`。Node 使用 `["node", "server/server.js"]`；Go 必须带上 Linux 可执行文件 `app`，command 为 `["./app"]`；Java 必须带上可运行 `app.jar`。这些编译产物只进入独立发布包，不提交到本仓库。平台自身发版的 `description` 仍固定为「多项目管理自动化研发平台」。独立站点 `description` 使用该项目名称，`note` 使用中文。若该独立站点已有 `branch` 与 `git_url`，发布时必须传入。
 - **静态资源**：图片 / 音视频先落到 `assets/` 并在 `src` / CSS `url()` 引用；提示词内不要把资源路径藏进 JS 数组。
 - **不自行推送 GitHub**：按约定只做 MCP 发布，不 `git push`。写入任务开工前若本地分支落后，先同步最新代码；发布后若本地分支落后，只做 fetch 与快进同步。仓库内不残留密钥、不残留打包 zip / 截图。启动研发和版本结项后的自动发版同样只走 MCP，不 `git push`。
 
