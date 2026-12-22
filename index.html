@@ -103,24 +103,26 @@
 
   .proj-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,365px),1fr));gap:16px;margin-bottom:8px}
   .proj{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);display:flex;flex-direction:column;overflow:hidden;min-width:0}
-  .cover{position:relative;padding:20px;background:linear-gradient(110deg,color-mix(in srgb,var(--c) 10%,var(--panel)),var(--panel));isolation:isolate}
+  .cover{position:relative;min-height:118px;padding:20px;background:linear-gradient(110deg,color-mix(in srgb,var(--c) 10%,var(--panel)),var(--panel));isolation:isolate}
   .cover:after{content:"";position:absolute;inset:0;z-index:-2;background:radial-gradient(#ffffff20 1px,transparent 1px) right/13px 13px;mask-image:linear-gradient(90deg,transparent 44%,black)}
   .art{position:absolute;right:6px;bottom:0;width:115px;height:92px;color:var(--c);z-index:-1}
-  .proj-title{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-right:60px}
-  .proj-name{font-size:16px;font-weight:700;overflow-wrap:anywhere}
-  .cover small{display:block;margin-top:8px;color:var(--muted)}
-  .inside{padding:17px 20px;flex:1}
-  .proj-desc{color:var(--muted);font-size:13px;margin-bottom:10px}
-  .proj-stats{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:13px;margin:14px 0 8px}
+  .proj-title{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;min-height:48px;margin-right:72px}
+  .proj-name{font-size:16px;font-weight:700;line-height:24px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .cover small{display:block;margin-top:8px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .inside{padding:17px 20px;flex:1;display:flex;flex-direction:column}
+  .proj-desc{color:var(--muted);font-size:13px;line-height:21px;height:42px;margin-bottom:10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .proj-stats{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:13px;margin:14px 0 8px;margin-top:auto}
   .track{height:5px;border-radius:8px;background:#273448;overflow:hidden}
   .track div{background:var(--c);height:100%}
   .proj-meta,.tech-tags,.tags{display:flex;flex-wrap:wrap;gap:8px}
-  .proj-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--line);padding:12px 16px}
+  .proj-meta{min-height:58px;align-content:flex-start}
+  .proj-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center;border-top:1px solid var(--line);padding:12px 16px}
   .proj-actions .btn,
-  .proj-actions a.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1;text-decoration:none;background:var(--panel-2);color:var(--text);cursor:pointer}
+  .proj-actions a.btn{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:100%;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;line-height:1;text-decoration:none;background:var(--panel-2);color:var(--text);cursor:pointer}
   .proj-actions .btn.primary{background:var(--accent);color:#082a26;border-color:transparent;font-weight:650}
   .proj-actions a.btn:hover{text-decoration:none;background:#233349}
-  .proj-actions .more{margin-left:auto;background:none;border-color:transparent}
+  .proj-actions .btn.disabled{opacity:.45;cursor:not-allowed}
+  .proj-actions .more{margin-left:0;background:none;border-color:transparent}
   .badge.t-add{background:rgba(87,226,194,.15);color:var(--ok)}
   .badge.t-modify{background:rgba(98,183,255,.15);color:var(--accent-2)}
   .badge.t-delete{background:rgba(239,68,68,.15);color:var(--danger)}
@@ -145,8 +147,11 @@
   .proj-grid.list .art,.proj-grid.list .proj-desc,.proj-grid.list .proj-stats,.proj-grid.list .track{display:none}
   .proj-grid.list .cover{background:none;padding:16px 18px}
   .proj-grid.list .inside{padding:12px 16px}
-  .proj-grid.list .proj-title{margin:0}
-  .proj-grid.list .proj-actions{border:0;max-width:none;flex-wrap:nowrap;padding:12px 16px}
+  .proj-grid.list .proj-title{margin:0;min-height:0}
+  .proj-grid.list .proj-meta{min-height:0}
+  .proj-grid.list .proj-actions{display:flex;border:0;max-width:none;flex-wrap:nowrap;padding:12px 16px}
+  .proj-grid.list .proj-actions .btn,
+  .proj-grid.list .proj-actions a.btn{width:auto}
   .proj-grid.list .proj-actions .more{margin:0}
 
   .lower{display:grid;grid-template-columns:1.45fr 1fr;gap:16px;margin-top:22px}
@@ -276,7 +281,7 @@
     header.top .crumb, .page-title p, .art{display:none}
     header.top input[type=search]{width:36vw}
     header.top .agent-btn{padding:0 8px}
-    .proj-title{margin:0}
+    .proj-title{margin:0;margin-right:0}
     .page-title h1{font-size:22px}
     .card .num{font-size:26px}
     .tech-form{grid-template-columns:1fr}
@@ -978,7 +983,7 @@ function pollState(p){
   return rows.find(item => item.key === p.key) || {};
 }
 function strategyTags(p){
-  if(!projectStarted(p)) return '';
+  if(!projectStarted(p)) return `<span class="badge tech-tag">未启动研发</span>`;
   const strategy = resolvedStrategy(p);
   if(strategy.mode === 'manual'){
     return `<span class="badge tech-tag">人工模式 · 0 轮/天 · 跳过自动研发</span>`;
@@ -990,7 +995,7 @@ function strategyTags(p){
 }
 function releaseTags(p){
   const releases = Array.isArray(p && p.releases) ? p.releases : [];
-  if(!releases.length) return '';
+  if(!releases.length) return `<span class="badge tech-tag">暂无归档</span>`;
   return `<span class="badge tech-tag">已归档 ${escapeHtml(releases[releases.length-1].version || '')}</span>`;
 }
 function releaseLinks(p){
@@ -1056,7 +1061,9 @@ function projectCardHtml(p, records){
   const started = projectStarted(p);
   const releases = Array.isArray(p.releases) ? p.releases : [];
   const latest = releases.length ? ('最新归档 ' + (releases[releases.length-1].version || '')) : '暂无归档';
-  const appBtn = started && p.app ? `<a class="btn" href="${escapeHtml(p.app)}">研发应用</a>` : '';
+  const appBtn = started && p.app
+    ? `<a class="btn" href="${escapeHtml(p.app)}">研发应用</a>`
+    : `<span class="btn disabled" aria-disabled="true">研发应用</span>`;
   return `<article class="proj" data-project="${escapeHtml(p.key)}" style="--c:${started?'#57e2c2':'#a49aff'}">
     <div class="cover">
       ${projectArtwork(started)}
