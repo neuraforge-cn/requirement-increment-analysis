@@ -501,7 +501,7 @@
     <div class="page-title">
       <div>
         <h1>研发中心</h1>
-        <p>已启动研发的项目可查看策略、记录并做版本结项。编码只在收到该项目的明确指定后执行。</p>
+        <p>已启动研发的项目可查看策略、记录并做版本结项。编码只在收到该项目的明确指定后执行，编码前调用 model-site-monitor 代理工具 web__requirement-increment-analysis__ria_require_dev_lock 核验研发锁。</p>
       </div>
     </div>
     <div class="proj-grid" id="dev-grid"></div>
@@ -598,7 +598,7 @@ GitHub token 获取：打开 https://github.com/settings/tokens 。推荐 Fine-g
 
 MCP 暂时只配置 model-site-monitor：地址 http://8.145.62.249:9410/mcp ，请求头 Authorization: Bearer &lt;MCP_TOKEN&gt;。token 从当前机器已有的 Cursor MCP 配置复制到新环境，不要贴进对话。线上页面访问使用另一枚站点 token，请求头同样是 Authorization: Bearer &lt;站点token&gt;，它和 GitHub token、MCP token 互相独立。不要配置其他 MCP 服务。
 
-每次任务先调用 web__prompt-platform__recommend_prompts，用原始需求做 scene，整合为本轮最佳提示词后再干活。指定项目默认只改原型。自动研发已关闭：只有收到针对该项目的明确指定后才改 develop。编码前先调用线上 MCP 工具 web__requirement-increment-analysis__ria_claim_dev_lock 领取该项目研发锁；锁被其他 Agent 占用时立即停止。发布走 deploy_web_project，并传入 branch=app 与上述 git 地址。发布后若本地落后，只做快进同步。</pre>
+每次任务先调用 web__prompt-platform__recommend_prompts，用原始需求做 scene，整合为本轮最佳提示词后，立即调用 web__prompt-platform__submit_recommendation_result 回传最终用到的提示词，再干活。客户端目录尚未列出回传工具时，对 model-site-monitor 发 tools/call，或执行 python scripts/submit_recommendation.py。指定项目默认只改原型。自动研发已关闭：只有收到针对该项目的明确指定后才改 develop。先调用 web__requirement-increment-analysis__ria_claim_dev_lock 领取该项目研发锁，编码前再调用 web__requirement-increment-analysis__ria_require_dev_lock 确认当前 holder 持锁；客户端目录尚未列出该工具时，对 model-site-monitor 发 tools/call。核验失败或锁被其他 Agent 占用时立即停止。发布走 deploy_web_project，并传入 branch=app 与上述 git 地址。发布后若本地落后，只做快进同步。</pre>
   </div>
 </div>
 
@@ -792,6 +792,7 @@ let TECH_CATALOG = { architecture:[], frontend:[], serverStack:[], forbiddenFron
 const DEV_RECORDS = [];
 const DEV_BUGS = [];
 let DEV_POLL = { projects: [] };
+let DEV_LOCKS = [];
 let TECH_PROJECT_KEY = '';
 let START_PROJECT_KEY = '';
 let STRATEGY_PROJECT_KEY = '';
@@ -840,6 +841,7 @@ async function loadServerData(){
   DEV_BUGS.length = 0;
   (Array.isArray(boot.devBugs)?boot.devBugs:[]).forEach(x=>DEV_BUGS.push(x));
   DEV_POLL = boot.devPoll && typeof boot.devPoll === 'object' ? boot.devPoll : { projects: [] };
+  DEV_LOCKS = Array.isArray(boot.devLocks) ? boot.devLocks : [];
   if(boot.cache && boot.cache.cachedCommit){
     HEAD_COMMIT = boot.cache.cachedCommit;
     BASE_COMMIT = boot.cache.cachedCommit;
@@ -985,6 +987,15 @@ function strategyTags(p){
   if(!projectStarted(p)) return `<span class="badge tech-tag">未启动研发</span>`;
   return `<span class="badge tech-tag">指定后研发 · 关闭自动编码</span>`;
 }
+function projectLock(p){
+  return (DEV_LOCKS || []).find(item => item && item.projectKey === p.key) || null;
+}
+function lockTags(p){
+  if(!projectStarted(p)) return '';
+  const lock = projectLock(p);
+  if(!lock) return `<span class="badge tech-tag">研发锁空闲</span>`;
+  return `<span class="badge tech-tag">编码中 · ${escapeHtml(lock.holder || '未知持有者')}</span>`;
+}
 function releaseTags(p){
   const releases = Array.isArray(p && p.releases) ? p.releases : [];
   if(!releases.length) return `<span class="badge tech-tag">暂无归档</span>`;
@@ -1067,7 +1078,7 @@ function projectCardHtml(p, records){
     </div>
     <div class="inside">
       <div class="proj-desc">${escapeHtml(p.desc)}</div>
-      <div class="proj-meta">${techTags(p.techSelection)}${strategyTags(p)}${releaseTags(p)}</div>
+      <div class="proj-meta">${techTags(p.techSelection)}${strategyTags(p)}${lockTags(p)}${releaseTags(p)}</div>
       <div class="proj-stats"><span>需求完成度　${done} / ${rs.length}</span><span>${progress}%</span></div>
       <div class="track"><div style="width:${progress}%"></div></div>
     </div>

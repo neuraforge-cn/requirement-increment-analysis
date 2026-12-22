@@ -37,7 +37,7 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "ria_list_dev_locks",
-        "description": "列出线上当前仍有效的项目研发锁。过期锁不会返回。编码前先看目标项目是否已被其他 Agent 占用。",
+        "description": "列出线上当前仍有效的项目研发锁。过期锁不会返回。编码前仍须调用 web__requirement-increment-analysis__ria_require_dev_lock 核验当前 holder 持锁。",
         "inputSchema": _schema({}),
         "annotations": {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
     },

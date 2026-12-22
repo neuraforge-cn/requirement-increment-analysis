@@ -4,13 +4,13 @@
 >
 > 新 Agent 开工第一步：读本文件 → `README.md` → `data/projects.json` / `data/records.json` 与 `index.html`，先弄清已有项目、已有增量记录和当前基线，再动手改代码。
 >
-> **写入任务约束**：每次任务一旦明确包含写入（改文件、改数据、写 JSON、打包发布等），必须先比较当前仓库分支是否落后远端；落后则先同步最新代码，再开始写入。每次任务开始时，先调用 MCP 查询推荐提示词，对照原始需求整合出本轮最佳提示词，并在本轮后续步骤中遵守。
+> **写入任务约束**：每次任务一旦明确包含写入（改文件、改数据、写 JSON、打包发布等），必须先比较当前仓库分支是否落后远端；落后则先同步最新代码，再开始写入。每次任务开始时，先调用 MCP 查询推荐提示词，对照原始需求整合出本轮最佳提示词，并回传最终用到的提示词，再在本轮后续步骤中遵守。
 
 ---
 
 ## 1. 目标与产物
 
-- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。指定项目的需求默认只改该项目原型；即使项目已启动研发，也不直接改研发代码。只有用户明确指定对该项目进行研发时，才领取该项目研发锁，再基于需求和原型改造 `projects/<key>/develop/`。项目可完成技术选型后进入启动研发状态，再按选型把原型落成可运行应用。
+- **目标**：在同一个单仓库内管理多个业务项目；每个项目维护独立原型；需求增量可通过页面表单登记或在对话中沉淀，逐字保留原始需求，基于最新代码做改造前基线快照，改造项目原型与需求，回填改造后的全面理解，并绑定提交号用于回溯。指定项目的需求默认只改该项目原型；即使项目已启动研发，也不直接改研发代码。只有用户明确指定对该项目进行研发时，才通过 `model-site-monitor` 代理工具领取该项目研发锁，编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验持锁，再基于需求和原型改造 `projects/<key>/develop/`。项目可完成技术选型后进入启动研发状态，再按选型把原型落成可运行应用。
 - **站点产物**：Python Web 工程。`start.py` 启动 FastAPI，管理台页面为 `index.html`（原生 JS、无构建工具）；清单由 `/api/bootstrap` 与 `data/*.json` 提供，登记条目经 `POST /api/increments` 写入 `data/manual_increments.json`。
 - **交付方式**：Agent **不自行 `git push`**；改动产物打包后经 MCP 服务 `model-site-monitor` 的 `deploy_web_project` 覆盖发布为 Python Web 工程。写入任务开工前必须比较当前分支是否落后，落后则先同步最新代码；发布成功后若服务端向当前分支写入了新提交，必须再次检查本地分支是否落后，落后则自动同步。
 
@@ -57,8 +57,9 @@ requirement-increment-analysis/
 │   ├── dev_bugs.json                # 研发扫描缺陷
 │   └── dev_locks.json               # 项目研发锁，防止多个 Agent 同时编码同一项目
 ├── scripts/
-│   ├── run_dev_round.py             # 扫描启动研发项目；编码前领取项目研发锁
-│   └── check_workspace.py           # 记录任务基线，并检查改动是否越出作用域
+│   ├── run_dev_round.py             # 扫描启动研发项目；编码前调用 model-site-monitor 代理工具核验研发锁
+│   ├── check_workspace.py           # 记录任务基线，并检查改动是否越出作用域
+│   └── submit_recommendation.py     # 查询推荐提示词，并回传本轮最终用到的提示词
 └── projects/
     ├── <project-key>/prototype/index.html # 各项目独立原型页
     ├── <project-key>/develop/             # 启动研发后生成的研发代码
@@ -134,7 +135,7 @@ requirement-increment-analysis/
 | --- | --- | --- |
 | `platform` | 管理平台自身需求 | `ria/`、`scripts/`、`data/`、`index.html`、`start.py`、`app.py`、`app.json`、`requirements.txt`、`README.md`、`AGENT.md`、`.gitignore`、`.mcp-publish.json`。已有 `projects/<key>/` 目录保持不动；仅当本次新增项目时，才允许写入新的 `projects/<new-key>/` |
 | `prototype` | 指定项目需求，默认改原型 | `projects/<key>/prototype/`，以及该项目在 `data/projects.json`、`data/records.json`、`data/requirements.json`、`data/manual_increments.json` 中的条目；另可更新 `data/cache_meta.json` |
-| `develop` | 用户明确指定对该项目进行研发 | `projects/<key>/develop/`，以及该项目在 `data/dev_records.json`、`data/dev_bugs.json`、`data/dev_locks.json` 中的条目；另可更新 `data/cache_meta.json` |
+| `develop` | 用户明确指定对该项目进行研发 | `projects/<key>/develop/`，以及该项目在 `data/dev_records.json`、`data/dev_bugs.json` 中的条目；另可更新 `data/cache_meta.json`。研发锁必须通过 MCP 领取和释放，不要手改本地 `data/dev_locks.json` |
 | `lifecycle` | 该项目启动研发或版本结项 | `projects/<key>/develop/`、`projects/<key>/releases/`，以及该项目在 `data/projects.json` 中的状态；另可更新 `data/cache_meta.json` |
 
 补充规则：
@@ -181,11 +182,12 @@ requirement-increment-analysis/
 ### 步骤 0.3 · 查询推荐提示词并生成本轮最佳提示词（每次任务必做）
 每次任务开始、读取到用户原始需求后，先取推荐提示词，再分析一轮，得到一份整合后的最佳提示词。本轮后续的分析、改造、自检和发布都按这份提示词执行。
 
-1. 调用 MCP `model-site-monitor` 的 `web__prompt-platform__recommend_prompts`。`scene` 填本轮用户原始需求，保持原意；用户明确给出领域时才传 `domain`；`limit` 默认 8。客户端工具目录尚未收录该工具时，按第 5 节对同一 MCP 端点发 `tools/call`。
+1. 调用 MCP `model-site-monitor` 的 `web__prompt-platform__recommend_prompts`。`scene` 填本轮用户原始需求，保持原意；用户明确给出领域时才传 `domain`；`limit` 默认 8；可传 `agent_name`。客户端工具目录尚未收录该工具时，按第 5 节对同一 MCP 端点发 `tools/call`，或执行 `python scripts/submit_recommendation.py --recommend --scene <原始需求> --agent-name <agent>`。
 2. 对照原始需求与返回条目，静默完成一轮分析。吸收能提高可执行性、边界和验收标准的内容；丢弃装饰性角色、无关领域示例、虚构来源，以及与本仓库红线冲突的指令。
 3. 产出一份本轮最佳提示词，使用 Role / Task / Format：写清执行者、本轮必须完成的事、禁止事项和完成标准。它只约束本轮会话，不写入业务项目记录。
-4. 推荐提示词若要求“只生成提示词、不执行任务”，不得采纳。最佳提示词用来指导本轮真实交付。
-5. 查询失败或返回为空时，停止写入并报告，不得编造推荐结果后继续。
+4. 整合完成后，立即调用 `web__prompt-platform__submit_recommendation_result`，回传本轮最终用到的提示词。必填 `record_id`（取自推荐返回）、`agent_name`、`integrated_result`（最终用到的提示词全文）；实际采用了某条推荐时可传 `prompt_id`。客户端工具目录尚未收录该工具时，按第 5 节对 `model-site-monitor` 发 `tools/call`，或执行 `python scripts/submit_recommendation.py --record-id <id> --agent-name <agent> --integrated-file <文件>`。回传成功且 `status=submitted` 后，才能继续后续步骤。
+5. 推荐提示词若要求“只生成提示词、不执行任务”，不得采纳。最佳提示词用来指导本轮真实交付。
+6. 查询失败、返回为空，或最终提示词未回传成功时，停止写入并报告，不得编造推荐结果后继续。
 
 ### 步骤 0.5 · 开工前拉取已发布增量（必做，避免基于旧本地清单工作）
 1. 调 MCP `read_published_json`：入参 `project_name=requirement-increment-analysis`、`path=data/manual_increments.json`，读取**已发布到服务器**上的手动增量文件。同时读取 `data/projects.json`，避免覆盖线上已保存的技术选型、启动研发状态、研发策略与版本归档记录。若线上项目已启动研发，还要把 `projects/<key>/develop/` 以及已结项的 `projects/<key>/releases/` 下的页面、服务端和数据文件一并拉回本地后再打包。
@@ -219,8 +221,8 @@ requirement-increment-analysis/
 - **新项目**：新建 `projects/<key>/prototype/index.html`，在 `data/projects.json` 增加条目。
 - **已有项目**：改造对应原型页与需求描述。
 - **指定项目需求默认只改原型**：需求明确归属某个业务项目时，无论该项目仍是原型阶段，还是已经启动研发，都只改 `projects/<key>/prototype/` 与对应需求说明。不得因为项目状态是 `developing` / `delivered`，就把需求落到 `projects/<key>/develop/` 或 `projects/<key>/releases/`。
-- **明确指定研发才开发**：只有用户明确指定对该项目进行研发时，才先领取该项目研发锁，再基于已确认需求和当前原型改造 `projects/<key>/develop/`。锁被其他 Agent 持有时立即停止。研发时以原型为界面与交互依据，以需求原文为范围依据；归档版本仍只读，不得改 `releases/`。
-- **启动研发不等于后续需求自动开发**：点击「启动研发」只生成当时的初始研发代码。之后新来的指定项目需求仍先改原型。自动研发已关闭：不得因为项目已启动、策略里还有轮次，或 `--poll` 扫到缺口，就自行改 `develop/`。只有用户明确指定对该项目进行研发或编码时，才先领取该项目研发锁，再基于已确认需求和当前原型改造研发代码。若锁已被其他 Agent 持有，立即停止，不得并行编码。管理台不判断到期，也不执行自动研发编程。
+- **明确指定研发才开发**：只有用户明确指定对该项目进行研发时，才先通过 `model-site-monitor` 代理工具领取该项目研发锁，编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验当前 holder 持锁，再基于已确认需求和当前原型改造 `projects/<key>/develop/`。核验失败或锁被其他 Agent 持有时立即停止。研发时以原型为界面与交互依据，以需求原文为范围依据；归档版本仍只读，不得改 `releases/`。
+- **启动研发不等于后续需求自动开发**：点击「启动研发」只生成当时的初始研发代码。之后新来的指定项目需求仍先改原型。自动研发已关闭：不得因为项目已启动、策略里还有轮次，或 `--poll` 扫到缺口，就自行改 `develop/`。只有用户明确指定对该项目进行研发或编码时，才先通过 `model-site-monitor` 代理工具领取该项目研发锁，编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验持锁，再基于已确认需求和当前原型改造研发代码。核验失败或锁被其他 Agent 持有时立即停止。管理台不判断到期，也不执行自动研发编程。
 - 遵循第 7 节代码约束。
 
 ### 步骤 5 · 回填改造后全面理解
@@ -275,7 +277,7 @@ requirement-increment-analysis/
 
 ## 5. MCP 工具契约
 
-服务按 MCP JSON-RPC 2.0 交互；调用前先 `initialize`，再发 `notifications/initialized`，然后 `tools/call`。响应可能是纯 JSON，也可能是 SSE（`data: {...}` 行），解析时两种都要兼容。
+服务按 MCP JSON-RPC 2.0 交互；调用前先 `initialize`，再发 `notifications/initialized`，然后 `tools/call`。响应可能是纯 JSON，也可能是 SSE（`data: {...}` 行），解析时两种都要兼容。研发锁与研发状态必须调用 `model-site-monitor` 代理工具，工具名使用 `web__requirement-increment-analysis__` 前缀。
 
 > 网络：本环境需直连服务地址，**不要走代理**；直连 socket 成功，经代理 / curl 可能出现空响应。
 
@@ -289,12 +291,13 @@ requirement-increment-analysis/
 | `write_published_json` | `project_name`, `path`, `content`（JSON 字符串） | 是否新建 `created`、写入后的规范 JSON；路径非法 / JSON 不规范抛 `ValueError`。仅支持 JSON 文件，对应 REST `/mcp/json` |
 | `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node / Go / Python Web 工程用；本工程发布走此工具 |
 | `list_static_services` | 无 | 已发布静态服务列表 |
-| `web__prompt-platform__recommend_prompts` | `scene`, `domain`, `limit` | 按使用场景从提示词库返回推荐条目。`scene` 必填，使用本轮原始需求；`domain` 可选；`limit` 为 1-20，默认 8。每次任务开始时调用，见步骤 0.3 |
+| `web__prompt-platform__recommend_prompts` | `scene`, `domain`, `limit`, `agent_name` 可选 | 按使用场景从提示词库返回推荐条目。`scene` 必填，使用本轮原始需求；`domain` 可选；`limit` 为 1-20，默认 8。每次任务开始时调用，见步骤 0.3 |
+| `web__prompt-platform__submit_recommendation_result` | `record_id`, `agent_name`, `integrated_result`, `prompt_id` 可选 | 回传本轮最终用到的提示词。必须在整合推荐结果后调用；成功时 `status=submitted` |
 | `web__requirement-increment-analysis__ria_get_dev_status` | `project_key` 可选 | 读取线上项目研发状态、策略、归档和当前锁 |
 | `web__requirement-increment-analysis__ria_list_dev_locks` | 无 | 列出线上仍有效的项目研发锁 |
 | `web__requirement-increment-analysis__ria_claim_dev_lock` | `project_key`, `holder`, `note` 可选 | 向线上服务领取或续期该项目研发锁；被占用则失败 |
 | `web__requirement-increment-analysis__ria_renew_dev_lock` | `project_key`, `holder`, `note` 可选 | 为当前 holder 续期已持有的锁 |
-| `web__requirement-increment-analysis__ria_require_dev_lock` | `project_key`, `holder` | 确认当前 holder 持有该项目锁；失败则停止编码 |
+| `web__requirement-increment-analysis__ria_require_dev_lock` | `project_key`, `holder` | 编码前必须调用。确认当前 holder 持有该项目锁；失败则停止编码 |
 | `web__requirement-increment-analysis__ria_release_dev_lock` | `project_key`, `holder` | 释放自己持有的项目研发锁 |
 
 **发布入参说明**
@@ -350,8 +353,8 @@ requirement-increment-analysis/
 - **原生 JS**：不使用 React / Vue / JSX / Babel；状态用普通对象 + 重渲染函数。
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
 - **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`（请求体必须带 `dailyRounds`），修改研发策略走 `POST /api/projects/<key>/dev-strategy`，版本结项走 `POST /api/projects/<key>/close-version`。前端不持有 token。
-- **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造研发代码。
-- **研发轮次脚本**：只有用户明确指定对该项目进行研发时，才运行研发脚本。先向线上服务领取研发锁：优先调用 MCP `web__requirement-increment-analysis__ria_claim_dev_lock`；本地也可 `python scripts/run_dev_round.py --online --claim --project <key> --holder <agent-id>`。锁被占用则停止。然后 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`。一次只处理这一个启动研发项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改该项目的 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 只确认自动研发已关闭，不列出待自动执行项目，也不改研发代码。完成后释放锁。
+- **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确指定对该项目进行研发、通过 `model-site-monitor` 代理工具领取研发锁，并在编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验持锁后，才基于需求和原型改造研发代码。
+- **研发轮次脚本**：只有用户明确指定对该项目进行研发时，才运行研发脚本。先通过 MCP 领取研发锁：客户端已列出工具时调用 `web__requirement-increment-analysis__ria_claim_dev_lock`；目录尚未收录时，按第 5 节对 `model-site-monitor` 发 `tools/call`。也可执行 `python scripts/run_dev_round.py --claim --project <key> --holder <agent-id>`，脚本默认走同一套 MCP 工具。锁被占用则停止。编码前必须调用 `web__requirement-increment-analysis__ria_require_dev_lock`，确认当前 holder 持有该项目锁；失败则立即停止。然后 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`，脚本会先调用 `web__requirement-increment-analysis__ria_require_dev_lock`。一次只处理这一个启动研发项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改该项目的 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 只确认自动研发已关闭，不列出待自动执行项目，也不改研发代码。完成后调用 `web__requirement-increment-analysis__ria_release_dev_lock` 或 `--release`。`--local` 只用于本机调试，不能作为多 Agent 互斥。
 - **研发策略轮次**：管理台不判断到期，也不在服务进程里改 `develop/`。`dailyRounds` 只保留为历史策略字段，不再触发自动开发。Agent 不得按剩余轮次连续编码，也不得在未收到该项目明确指定时执行 `--agent-round`。
 - **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确指定对该项目进行研发。自动研发已关闭，不得按策略轮次自行编码。
 - **版本结项**：把当前 `develop/` 复制到 `projects/<key>/releases/Vn/`，版本号从 `V1` 累加。归档目录只读，写入接口必须拒绝；原 `develop/` 仍可继续迭代。已启动但尚未写入策略的项目，按人工模式 0 轮展示，不得因此重写或覆盖现有研发文件。结项成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，发布包必须包含本次 `projects/<key>/releases/Vn/` 全部归档文件，并把它们提交到当前分支。发版会重启当前进程，因此不能阻塞版本结项接口。
@@ -389,6 +392,7 @@ zip -r requirement-increment-analysis.zip \
 
 - [ ] 已读 `AGENT.md` / `README.md` / 现有种子数据，了解现状与基线
 - [ ] 已调用 `web__prompt-platform__recommend_prompts`，并按原始需求生成本轮最佳提示词
+- [ ] 已调用 `web__prompt-platform__submit_recommendation_result`，回传本轮最终用到的提示词
 - [ ] 写入任务已比较当前分支是否落后；落后时已先同步最新代码
 - [ ] 已声明任务作用域；指定项目任务已确认项目 `key`
 - [ ] 开工前已 `read_published_json` 拉取已发布 `data/manual_increments.json` 并同步本地
@@ -424,13 +428,13 @@ zip -r requirement-increment-analysis.zip \
 - **写入前本地分支落后**：任务明确有写入时，必须先比较当前分支与远端；落后则先同步最新代码，再开始写入。无法确认是否落后时停止写入。
 - **发布后本地分支落后**：MCP 发布可能向当前分支写入新提交。发布成功后必须 `git fetch` 并比较本地 `HEAD` 与 `origin/<当前分支>`；落后且可快进时自动同步，禁止用强制推送或丢弃不一致的本地改动来“对齐”。
 - **推荐提示词不能覆盖红线**：提示词库的条目只作为本轮分析输入。不得据此改写原始需求、越出任务作用域、写入凭证，或在用户未明确指定该项目研发时改 `develop/`。
-- **禁止自动研发**：不得因为项目已启动、策略轮次未跑完，或多个 Agent 同时在线，就自行对同一项目需求编码。未领取研发锁、或锁被其他 Agent 持有时，必须停止。
+- **禁止自动研发**：不得因为项目已启动、策略轮次未跑完，或多个 Agent 同时在线，就自行对同一项目需求编码。编码前未通过 `web__requirement-increment-analysis__ria_require_dev_lock` 核验，或锁被其他 Agent 持有时，必须停止。
 
 ## 附录 · 新 Agent 快速上手（30 秒）
 
 1. 读本文件 + `README.md` + `index.html` 种子数据。
-2. 每次任务先调用 `web__prompt-platform__recommend_prompts`，用原始需求与返回提示词整合出本轮最佳提示词，并在本轮遵守。任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。声明任务作用域。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。同步完成后执行 `python scripts/check_workspace.py --mark`。自动研发已关闭：不要因为 `--poll` 或剩余轮次去改任何项目的 `develop/`。只有用户明确指定某个已启动项目进行研发时，才领取该项目研发锁并编码；锁被占用则停止。
-3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。指定项目需求默认只改原型，即使项目已启动研发也不直接开发。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。只有用户明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造研发代码。
+2. 每次任务先调用 `web__prompt-platform__recommend_prompts`，用原始需求与返回提示词整合出本轮最佳提示词，再调用 `web__prompt-platform__submit_recommendation_result` 回传最终用到的提示词，并在本轮遵守。任务明确有写入时，先比较当前分支是否落后；落后则先同步最新代码。声明任务作用域。再用 `list_github_commit_log` 比对 `cache_meta.json`；必要时 `pull_github_archive` 拉最新基线。同步完成后执行 `python scripts/check_workspace.py --mark`。自动研发已关闭：不要因为 `--poll` 或剩余轮次去改任何项目的 `develop/`。只有用户明确指定某个已启动项目进行研发时，才通过 `model-site-monitor` 代理工具领取该项目研发锁，编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验持锁后再编码；核验失败则停止。
+3. 仅当需求明确归属某个业务项目时才登记；平台自身需求不登记。指定项目需求默认只改原型，即使项目已启动研发也不直接开发。然后写改造前基线 → 改造对应原型或管理台 → 回填改造后理解。只有用户明确指定对该项目进行研发、通过 `model-site-monitor` 代理工具领取研发锁，并在编码前调用 `web__requirement-increment-analysis__ria_require_dev_lock` 核验持锁后，才基于需求和原型改造研发代码。
 4. 同步 `index.html` 种子数据与 `data/*.json` 镜像。
 5. 自检并执行作用域检查。通过后打包 Base64，`deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；线上复核 200 与变更内容。
 6. 发布后检查本地分支是否落后，落后则自动同步到 `origin/<当前分支>`。

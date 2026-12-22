@@ -85,7 +85,7 @@ def require_project_lock(project_key: str, holder: str = "") -> dict[str, Any]:
         raise StoreError("执行编码前必须传入项目 key 和持有者标识")
     held = current_lock(key)
     if not held:
-        raise StoreError("请先领取该项目的研发锁，再执行编码。可调用 ria_claim_dev_lock", 409)
+        raise StoreError("请先领取该项目的研发锁，再执行编码。可调用 web__requirement-increment-analysis__ria_claim_dev_lock", 409)
     if str(held.get("holder") or "") != owner:
         raise StoreError("该项目正在由其他 Agent 编码，已停止本次任务。请等待对方释放或锁过期后再领取", 409)
     return held
@@ -126,7 +126,7 @@ def renew_project(project_key: str, holder: str, note: str = "") -> dict[str, An
     owner = (holder or "").strip()
     held = current_lock(key)
     if not held:
-        raise StoreError("请先领取该项目的研发锁，再续期。可调用 ria_claim_dev_lock", 409)
+        raise StoreError("请先领取该项目的研发锁，再续期。可调用 web__requirement-increment-analysis__ria_claim_dev_lock", 409)
     if str(held.get("holder") or "") != owner:
         raise StoreError("该项目正在由其他 Agent 编码，已停止本次任务。请等待对方释放或锁过期后再领取", 409)
     return claim_project(key, owner, note or str(held.get("note") or ""))

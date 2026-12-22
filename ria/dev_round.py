@@ -318,11 +318,12 @@ def _upsert_bugs(project_key: str, analysis: dict[str, Any], resolved: bool) -> 
     return [item for item in bugs if item.get("projectKey") == project_key]
 
 
-def record_agent_round(project_key: str, holder: str = "") -> dict[str, Any]:
+def record_agent_round(project_key: str, holder: str = "", lock_checked: bool = False) -> dict[str, Any]:
     key = (project_key or "").strip()
     if not key:
         raise StoreError("请指定要记录的项目")
-    require_project_lock(key, holder)
+    if not lock_checked:
+        require_project_lock(key, holder)
     return run_dev_round(
         project_key=key,
         dry_run=True,
@@ -330,6 +331,7 @@ def record_agent_round(project_key: str, holder: str = "") -> dict[str, Any]:
         respect_strategy=False,
         agent_record=True,
         holder=holder,
+        lock_checked=True,
     )
 
 
@@ -340,12 +342,13 @@ def run_dev_round(
     respect_strategy: bool = False,
     agent_record: bool = False,
     holder: str = "",
+    lock_checked: bool = False,
 ) -> dict[str, Any]:
     started = _now()
     key = (project_key or "").strip()
     if not key:
         raise StoreError("请传入项目 key，一次只处理一个项目")
-    if not dry_run or agent_record:
+    if (not dry_run or agent_record) and not lock_checked:
         require_project_lock(key, holder)
     developing = [
         item
