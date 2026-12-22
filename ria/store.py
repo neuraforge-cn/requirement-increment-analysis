@@ -8,8 +8,9 @@ import shutil
 import stat
 import tempfile
 import threading
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
@@ -30,10 +31,61 @@ WRITABLE_JSON = {"manual_increments.json"}
 INTERNAL_WRITABLE_JSON = {"projects.json", "dev_records.json", "dev_bugs.json", "dev_locks.json"}
 
 _WRITE_LOCK = threading.RLock()
+_FILE_LOCKS: dict[str, threading.RLock] = {}
+_FILE_LOCKS_GUARD = threading.Lock()
 
 
 def write_lock() -> threading.RLock:
     return _WRITE_LOCK
+
+
+def _named_thread_lock(name: str) -> threading.RLock:
+    with _FILE_LOCKS_GUARD:
+        lock = _FILE_LOCKS.get(name)
+        if lock is None:
+            lock = threading.RLock()
+            _FILE_LOCKS[name] = lock
+        return lock
+
+
+@contextmanager
+def process_lock(name: str) -> Iterator[None]:
+    """Serialize writers across threads and processes that share this data directory."""
+    safe = "".join(ch for ch in (name or "store") if ch.isalnum() or ch in {"-", "_"}) or "store"
+    thread_lock = _named_thread_lock(safe)
+    lock_path = DATA_DIR / f".{safe}.lock"
+    with thread_lock:
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        handle = open(lock_path, "a+b")
+        try:
+            handle.seek(0, os.SEEK_END)
+            if handle.tell() < 1:
+                handle.write(b"\0")
+                handle.flush()
+            handle.seek(0)
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(handle.fileno(), msvcrt.LK_LOCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            yield
+        finally:
+            try:
+                handle.seek(0)
+                if os.name == "nt":
+                    import msvcrt
+
+                    msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+            except OSError:
+                pass
+            handle.close()
 
 
 class StoreError(ValueError):

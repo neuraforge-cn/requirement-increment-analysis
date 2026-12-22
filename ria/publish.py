@@ -40,7 +40,7 @@ INCLUDE = [
 ]
 SKIP_PARTS = {".git", ".venv", "__pycache__", "assets"}
 SKIP_SUFFIX = {".zip", ".png", ".pyc", ".env"}
-SKIP_NAMES = {"mcp_runtime.json"}
+SKIP_NAMES = {"mcp_runtime.json", ".dev_locks.lock"}
 DEFAULT_MCP_URL = "http://8.145.62.249:9410/mcp"
 LOCAL_MCP_URL = "http://127.0.0.1:9410/mcp"
 DEFAULT_PROJECT = "requirement-increment-analysis"

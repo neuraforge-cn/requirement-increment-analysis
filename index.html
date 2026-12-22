@@ -598,7 +598,7 @@ GitHub token 获取：打开 https://github.com/settings/tokens 。推荐 Fine-g
 
 MCP 暂时只配置 model-site-monitor：地址 http://8.145.62.249:9410/mcp ，请求头 Authorization: Bearer &lt;MCP_TOKEN&gt;。token 从当前机器已有的 Cursor MCP 配置复制到新环境，不要贴进对话。线上页面访问使用另一枚站点 token，请求头同样是 Authorization: Bearer &lt;站点token&gt;，它和 GitHub token、MCP token 互相独立。不要配置其他 MCP 服务。
 
-每次任务先调用 web__prompt-platform__recommend_prompts，用原始需求做 scene，整合为本轮最佳提示词后再干活。指定项目默认只改原型。自动研发已关闭：只有收到针对该项目的明确指定后才改 develop，并先领取该项目研发锁；锁被其他 Agent 占用时立即停止。发布走 deploy_web_project，并传入 branch=app 与上述 git 地址。发布后若本地落后，只做快进同步。</pre>
+每次任务先调用 web__prompt-platform__recommend_prompts，用原始需求做 scene，整合为本轮最佳提示词后再干活。指定项目默认只改原型。自动研发已关闭：只有收到针对该项目的明确指定后才改 develop。编码前先调用线上 MCP 工具 web__requirement-increment-analysis__ria_claim_dev_lock 领取该项目研发锁；锁被其他 Agent 占用时立即停止。发布走 deploy_web_project，并传入 branch=app 与上述 git 地址。发布后若本地落后，只做快进同步。</pre>
   </div>
 </div>
 

@@ -14,7 +14,7 @@ BASELINE_FILE = ROOT / ".workspace-baseline.json"
 SCOPES = {"platform", "prototype", "develop", "lifecycle"}
 SKIP_PARTS = {".git", ".venv", "__pycache__", "assets"}
 SKIP_SUFFIX = {".zip", ".png", ".pyc"}
-SKIP_NAMES = {".workspace-baseline.json", "mcp_runtime.json"}
+SKIP_NAMES = {".workspace-baseline.json", "mcp_runtime.json", ".dev_locks.lock"}
 PLATFORM_ROOT_FILES = {
     "start.py",
     "app.py",

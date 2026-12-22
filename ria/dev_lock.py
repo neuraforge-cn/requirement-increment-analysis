@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ria.develop import get_project, normalize_status
-from ria.store import StoreError, read_json, write_internal_json, write_lock
+from ria.store import StoreError, process_lock, read_json, write_internal_json, write_lock
 
 LOCK_TTL_HOURS = 2
 EMPTY_DOC = {
@@ -85,9 +85,9 @@ def require_project_lock(project_key: str, holder: str = "") -> dict[str, Any]:
         raise StoreError("执行编码前必须传入项目 key 和持有者标识")
     held = current_lock(key)
     if not held:
-        raise StoreError("请先领取该项目的研发锁，再执行编码", 409)
+        raise StoreError("请先领取该项目的研发锁，再执行编码。可调用 ria_claim_dev_lock", 409)
     if str(held.get("holder") or "") != owner:
-        raise StoreError("该项目正在由其他 Agent 编码，已停止本次任务", 409)
+        raise StoreError("该项目正在由其他 Agent 编码，已停止本次任务。请等待对方释放或锁过期后再领取", 409)
     return held
 
 
@@ -100,24 +100,36 @@ def claim_project(project_key: str, holder: str, note: str = "") -> dict[str, An
     if normalize_status(str(project.get("status") or "")) != "developing":
         raise StoreError("只有已启动研发的项目才能领取编码锁")
     now = _now()
-    with write_lock():
-        doc = _read_doc()
-        active = _active_locks(doc["locks"], now)
-        held = next((item for item in active if str(item.get("projectKey") or "") == key), None)
-        if held and str(held.get("holder") or "") != owner:
-            raise StoreError("该项目正在由其他 Agent 编码，已停止本次任务", 409)
-        record = {
-            "projectKey": key,
-            "holder": owner,
-            "claimedAt": str(held.get("claimedAt") or _stamp(now)) if held else _stamp(now),
-            "expiresAt": _stamp(now + timedelta(hours=LOCK_TTL_HOURS)),
-            "note": (note or "").strip(),
-        }
-        locks = [item for item in active if str(item.get("projectKey") or "") != key]
-        locks.append(record)
-        doc["locks"] = locks
-        write_internal_json("data/dev_locks.json", doc)
+    with process_lock("dev_locks"):
+        with write_lock():
+            doc = _read_doc()
+            active = _active_locks(doc["locks"], now)
+            held = next((item for item in active if str(item.get("projectKey") or "") == key), None)
+            if held and str(held.get("holder") or "") != owner:
+                raise StoreError("该项目正在由其他 Agent 编码，已停止本次任务。请等待对方释放或锁过期后再领取", 409)
+            record = {
+                "projectKey": key,
+                "holder": owner,
+                "claimedAt": str(held.get("claimedAt") or _stamp(now)) if held else _stamp(now),
+                "expiresAt": _stamp(now + timedelta(hours=LOCK_TTL_HOURS)),
+                "note": (note or "").strip(),
+            }
+            locks = [item for item in active if str(item.get("projectKey") or "") != key]
+            locks.append(record)
+            doc["locks"] = locks
+            write_internal_json("data/dev_locks.json", doc)
     return {"ok": True, "lock": record}
+
+
+def renew_project(project_key: str, holder: str, note: str = "") -> dict[str, Any]:
+    key = (project_key or "").strip()
+    owner = (holder or "").strip()
+    held = current_lock(key)
+    if not held:
+        raise StoreError("请先领取该项目的研发锁，再续期。可调用 ria_claim_dev_lock", 409)
+    if str(held.get("holder") or "") != owner:
+        raise StoreError("该项目正在由其他 Agent 编码，已停止本次任务。请等待对方释放或锁过期后再领取", 409)
+    return claim_project(key, owner, note or str(held.get("note") or ""))
 
 
 def release_project(project_key: str, holder: str) -> dict[str, Any]:
@@ -125,12 +137,13 @@ def release_project(project_key: str, holder: str) -> dict[str, Any]:
     owner = (holder or "").strip()
     if not key or not owner:
         raise StoreError("请传入项目 key 和持有者标识")
-    with write_lock():
-        doc = _read_doc()
-        active = _active_locks(doc["locks"])
-        held = next((item for item in active if str(item.get("projectKey") or "") == key), None)
-        if held and str(held.get("holder") or "") != owner:
-            raise StoreError("只能释放自己持有的项目研发锁", 409)
-        doc["locks"] = [item for item in active if str(item.get("projectKey") or "") != key]
-        write_internal_json("data/dev_locks.json", doc)
+    with process_lock("dev_locks"):
+        with write_lock():
+            doc = _read_doc()
+            active = _active_locks(doc["locks"])
+            held = next((item for item in active if str(item.get("projectKey") or "") == key), None)
+            if held and str(held.get("holder") or "") != owner:
+                raise StoreError("只能释放自己持有的项目研发锁。请核对该项目当前 holder", 409)
+            doc["locks"] = [item for item in active if str(item.get("projectKey") or "") != key]
+            write_internal_json("data/dev_locks.json", doc)
     return {"ok": True, "released": key, "holder": owner}

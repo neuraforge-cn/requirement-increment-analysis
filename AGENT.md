@@ -290,6 +290,12 @@ requirement-increment-analysis/
 | `deploy_web_project` | 工程 zip（根需含 `app.json`） | Node / Go / Python Web 工程用；本工程发布走此工具 |
 | `list_static_services` | 无 | 已发布静态服务列表 |
 | `web__prompt-platform__recommend_prompts` | `scene`, `domain`, `limit` | 按使用场景从提示词库返回推荐条目。`scene` 必填，使用本轮原始需求；`domain` 可选；`limit` 为 1-20，默认 8。每次任务开始时调用，见步骤 0.3 |
+| `web__requirement-increment-analysis__ria_get_dev_status` | `project_key` 可选 | 读取线上项目研发状态、策略、归档和当前锁 |
+| `web__requirement-increment-analysis__ria_list_dev_locks` | 无 | 列出线上仍有效的项目研发锁 |
+| `web__requirement-increment-analysis__ria_claim_dev_lock` | `project_key`, `holder`, `note` 可选 | 向线上服务领取或续期该项目研发锁；被占用则失败 |
+| `web__requirement-increment-analysis__ria_renew_dev_lock` | `project_key`, `holder`, `note` 可选 | 为当前 holder 续期已持有的锁 |
+| `web__requirement-increment-analysis__ria_require_dev_lock` | `project_key`, `holder` | 确认当前 holder 持有该项目锁；失败则停止编码 |
+| `web__requirement-increment-analysis__ria_release_dev_lock` | `project_key`, `holder` | 释放自己持有的项目研发锁 |
 
 **发布入参说明**
 
@@ -345,7 +351,7 @@ requirement-increment-analysis/
 - **主题**：沿用现有暗色主题色板（`--bg:#0f1620` 等），新增样式与现有风格一致。
 - **数据由 Python 提供**：页面通过 `/api/bootstrap` 与 `data/*.json` 读取；页面登记走 `POST /api/increments`，兼容写入走同域 `mcp/json`，且只允许写 `data/manual_increments.json`。技术选型走 `POST /api/projects/<key>/tech-selection`，启动研发走 `POST /api/projects/<key>/start-dev`（请求体必须带 `dailyRounds`），修改研发策略走 `POST /api/projects/<key>/dev-strategy`，版本结项走 `POST /api/projects/<key>/close-version`。前端不持有 token。
 - **指定项目需求与研发分离**：指定项目的需求默认只改原型。项目已启动研发时，仍先改 `projects/<key>/prototype/`，不改 `develop/`。只有用户明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造研发代码。
-- **研发轮次脚本**：只有用户明确指定对该项目进行研发时，才运行研发脚本。先 `python scripts/run_dev_round.py --claim --project <key> --holder <agent-id>` 领取研发锁；锁被占用则停止。然后 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`。一次只处理这一个启动研发项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改该项目的 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 只确认自动研发已关闭，不列出待自动执行项目，也不改研发代码。完成后 `--release --project <key> --holder <agent-id>`。
+- **研发轮次脚本**：只有用户明确指定对该项目进行研发时，才运行研发脚本。先向线上服务领取研发锁：优先调用 MCP `web__requirement-increment-analysis__ria_claim_dev_lock`；本地也可 `python scripts/run_dev_round.py --online --claim --project <key> --holder <agent-id>`。锁被占用则停止。然后 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`。一次只处理这一个启动研发项目，对照需求与原型分析研发应用落地情况，对未实现需求或未解决缺陷改该项目的 `develop/`，结果写入 `data/dev_records.json` 与 `data/dev_bugs.json`。管理台通过「研发记录」查看。`--dry-run` 只扫描不改代码。`--poll` 只确认自动研发已关闭，不列出待自动执行项目，也不改研发代码。完成后释放锁。
 - **研发策略轮次**：管理台不判断到期，也不在服务进程里改 `develop/`。`dailyRounds` 只保留为历史策略字段，不再触发自动开发。Agent 不得按剩余轮次连续编码，也不得在未收到该项目明确指定时执行 `--agent-round`。
 - **启动研发**：技术选型默认静态站点，页面以标签展示。原型阶段可通过「技术选型」改成 BS；启动研发后锁定选型，不再显示该按钮。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，不再展示启动按钮，改为显示「研发策略」和「版本结项」。启动后生成 `projects/<key>/develop/`。静态站点不选择服务端技术栈，启动后复制原型页到 `develop/index.html`；BS 架构必须选择 Python / Node.js / Go，并在 `develop/server/` 生成对应服务端文件，业务数据写入 `develop/data/`。预览仍由当前 Python 管理台托管，业务接口挂在 `/projects/<key>/api/`。前端禁止 Vue / React / Angular 等需要 node_modules 的技术。启动研发成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，把新生成的研发文件写入发布包和当前分支。发版会重启当前进程，因此不能阻塞启动研发接口。发版凭证只从环境变量 `MCP_TOKEN` 或应用目录外的运行配置文件读取，禁止写入仓库。启动研发只生成初始研发代码；后续指定项目需求仍只改原型，除非用户明确指定对该项目进行研发。自动研发已关闭，不得按策略轮次自行编码。
 - **版本结项**：把当前 `develop/` 复制到 `projects/<key>/releases/Vn/`，版本号从 `V1` 累加。归档目录只读，写入接口必须拒绝；原 `develop/` 仍可继续迭代。已启动但尚未写入策略的项目，按人工模式 0 轮展示，不得因此重写或覆盖现有研发文件。结项成功后，服务端立即在后台打包当前工程并调用 MCP `deploy_web_project` 发版一次，发布包必须包含本次 `projects/<key>/releases/Vn/` 全部归档文件，并把它们提交到当前分支。发版会重启当前进程，因此不能阻塞版本结项接口。

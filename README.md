@@ -26,10 +26,11 @@
 - **多项目管理**：管理台采用侧栏工作台布局，分为工作台、项目管理、需求中心、研发中心、版本中心和系统管理。项目作为逻辑条目隔离，各有独立原型路径、负责人与基线提交。项目卡片点击不跳转；查看原型请点「原型页面」，查看该项目需求请点「需求清单」。技术选型、启动研发、研发策略、研发记录和版本结项仍走原有接口，入口放在卡片「更多」中。
 - **需求默认改原型**：指定项目的需求无论项目处于原型阶段还是启动研发，都先改 `projects/<key>/prototype/`。启动研发不会让后续需求自动进入开发；只有明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造研发代码。
 - **启动研发**：项目状态分为原型阶段、启动研发、已交付；默认按静态站点启动。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，也不再显示启动按钮。原型放在 `projects/<key>/prototype/`，启动后把可运行研发代码生成到 `projects/<key>/develop/`，并立即调用 MCP 发版一次，避免后续整包发布覆盖掉线上新生成的研发文件。启动后可改研发策略，也可做版本结项。启动只生成初始研发代码，后续需求仍先改原型。
-- **指定后才编码**：已启动研发的项目，只有收到针对该项目的明确指定后才执行编码。多个 Agent 同时在线时，必须先领取 `data/dev_locks.json` 中的项目研发锁；锁被占用则停止，避免对同一项目需求并行开发。管理台服务不改研发代码。过程写入研发记录。
+- **指定后才编码**：已启动研发的项目，只有收到针对该项目的明确指定后才执行编码。多个 Agent 同时在线时，必须先向线上管理台服务领取项目研发锁；锁被占用则停止，避免对同一项目需求并行开发。管理台服务不改研发代码。过程写入研发记录。
+- **研发锁 MCP**：本服务在 `/mcp` 提供 Streamable HTTP MCP。发布并被 `model-site-monitor` 发现后，工具名为 `web__requirement-increment-analysis__ria_get_dev_status`、`ria_list_dev_locks`、`ria_claim_dev_lock`、`ria_renew_dev_lock`、`ria_require_dev_lock`、`ria_release_dev_lock`。锁由线上服务原子写入 `data/dev_locks.json`。
 - **技术选型**：全部默认静态站点，并以标签展示架构与前端。原型阶段可点「技术选型」改为 BS 架构，再选择 Python / Node.js / Go。启动研发后锁定选型，不再显示修改按钮。静态站点不需要选择服务端技术栈。前端仅允许原生 HTML/JS，禁止使用需要 node_modules 依赖的语言或框架。
 - **版本结项**：把当前 `projects/<key>/develop/` 复制到 `projects/<key>/releases/V1/` 起累加归档。归档版本研发代码不允许变更，原研发目录仍可继续迭代。结项成功后立即调用 MCP 发版，把归档文件提交到当前分支。
-- **研发轮次脚本**：只有明确指定某个已启动项目后，才先 `--claim --project <key> --holder <agent-id>`，再执行 `python scripts/run_dev_round.py --project <key> --holder <agent-id>`。一次只处理这一个项目，对照需求与原型检查研发应用落地情况，对未实现需求或未解决缺陷改 `projects/<key>/develop/`，并把过程写入 `data/dev_records.json`。`--poll` 只确认自动研发已关闭。完成后 `--release`。管理台已启动项目可点「研发记录」查看。
+- **研发轮次脚本**：只有明确指定某个已启动项目后，才先向线上服务领取锁。本地可执行 `python scripts/run_dev_round.py --online --claim --project <key> --holder <agent-id>`，再执行 `python scripts/run_dev_round.py --online --project <key> --holder <agent-id>`。一次只处理这一个项目，对照需求与原型检查研发应用落地情况，对未实现需求或未解决缺陷改 `projects/<key>/develop/`，并把过程写入 `data/dev_records.json`。`--poll` 只确认自动研发已关闭。完成后 `--online --release`。管理台已启动项目可点「研发记录」查看。
 - **三段式记录**：原始需求（原文）→ 改造前基线快照 → 改造后全面理解。
 - **项目绑定**：需求必须明确提示归属项目后才能登记到该项目；未明确归属的，视为项目管理平台自身需求，不做登记。
 - **任务作用域**：每次写入先声明 `platform` / `prototype` / `develop` / `lifecycle`。指定项目任务只改该项目目录和该项目台账；平台任务不改已有项目目录。开工同步后执行 `python scripts/check_workspace.py --mark`，发布前再按作用域检查，越界则停止打包。
@@ -52,6 +53,8 @@ requirement-increment-analysis/
 │   ├── dev_round.py                 # 扫描原型落地情况并开发未实现需求
 │   ├── dev_poll.py                  # 确认自动研发已关闭，不再列出待自动执行项目
 │   ├── dev_lock.py                  # 项目研发锁，防止多个 Agent 同时编码同一项目
+│   ├── dev_status.py                # 线上研发状态快照
+│   ├── mcp_app.py                   # /mcp：研发状态与研发锁工具
 │   ├── publish.py                   # 启动研发后打包并调用 MCP 发版
 │   ├── apps/                        # 启动研发后的业务接口
 │   ├── templates/                   # 研发应用页面模板

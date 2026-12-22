@@ -10,7 +10,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 
 from ria.apps import dockb, logo
+from ria.dev_lock import claim_project, lock_snapshot, release_project, renew_project, require_project_lock
 from ria.dev_poll import poll_snapshot
+from ria.dev_status import dev_status_snapshot
+from ria.mcp_app import mcp_endpoint
 from ria.develop import (
     close_version,
     read_app_html,
@@ -67,6 +70,90 @@ def health() -> dict[str, Any]:
 @app.get("/api/dev-poll")
 def api_dev_poll() -> dict[str, Any]:
     return poll_snapshot()
+
+
+@app.get("/api/dev-status")
+def api_dev_status(project_key: str = "") -> Any:
+    try:
+        return dev_status_snapshot(project_key)
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.get("/api/dev-locks")
+def api_dev_locks() -> dict[str, Any]:
+    return lock_snapshot()
+
+
+@app.post("/api/dev-locks/claim")
+async def api_claim_dev_lock(request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        return _ok(
+            claim_project(
+                str(body.get("project_key") or body.get("projectKey") or ""),
+                str(body.get("holder") or ""),
+                str(body.get("note") or ""),
+            )
+        )
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.post("/api/dev-locks/renew")
+async def api_renew_dev_lock(request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        return _ok(
+            renew_project(
+                str(body.get("project_key") or body.get("projectKey") or ""),
+                str(body.get("holder") or ""),
+                str(body.get("note") or ""),
+            )
+        )
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.post("/api/dev-locks/require")
+async def api_require_dev_lock(request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        lock = require_project_lock(
+            str(body.get("project_key") or body.get("projectKey") or ""),
+            str(body.get("holder") or ""),
+        )
+        return _ok({"ok": True, "lock": lock})
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.post("/api/dev-locks/release")
+async def api_release_dev_lock(request: Request) -> JSONResponse:
+    body = await _json_body(request)
+    if isinstance(body, JSONResponse):
+        return body
+    try:
+        return _ok(
+            release_project(
+                str(body.get("project_key") or body.get("projectKey") or ""),
+                str(body.get("holder") or ""),
+            )
+        )
+    except StoreError as exc:
+        return _from_store(exc)
+
+
+@app.api_route("/mcp", methods=["GET", "POST"])
+@app.api_route("/mcp/", methods=["GET", "POST"])
+async def api_mcp(request: Request):
+    return await mcp_endpoint(request)
 
 
 @app.get("/api/bootstrap")

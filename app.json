@@ -1,4 +1,5 @@
 {
   "runtime": "python",
-  "command": ["python3", "start.py"]
+  "command": ["python3", "start.py"],
+  "mcp_path": "/mcp"
 }
