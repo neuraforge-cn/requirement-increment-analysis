@@ -97,24 +97,24 @@
       "name": "团队 Wiki 知识库",
       "category": "知识管理 / 文档协作",
       "owner": "知识管理组",
-      "status": "prototype",
+      "status": "developing",
       "desc": "沉淀团队文档与经验，按目录分类组织，支持检索、标签筛选、版本历史、评论讨论与收藏的 Wiki 原型。",
       "prototype": "projects/wiki/prototype/index.html",
-      "app": "",
+      "app": "projects/wiki/develop/index.html",
       "techSelection": {
         "architecture": "static",
         "frontend": "native-js",
         "serverStack": "",
         "note": "",
-        "selectedAt": "2026-12-21"
+        "selectedAt": "2026-12-23"
       },
-      "startedAt": "",
+      "startedAt": "2026-12-23",
       "baselineCommit": "958bcedb356d4d239543ebf5b12a4f18ad79efa0",
-      "updatedAt": "2026-12-21",
+      "updatedAt": "2026-12-23",
       "devStrategy": {
         "dailyRounds": 0,
         "mode": "manual",
-        "updatedAt": ""
+        "updatedAt": "2026-12-23"
       },
       "releases": []
     }
