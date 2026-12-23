@@ -71,10 +71,10 @@
       "name": "数字孪生",
       "category": "园区运维 / 数字孪生",
       "owner": "产品组",
-      "status": "prototype",
+      "status": "developing",
       "desc": "导入园区级模型，在三维场景中挂载设备，并对运行状态、告警和分区指标做监测分析。",
       "prototype": "projects/digital-twin/prototype/index.html",
-      "app": "",
+      "app": "projects/digital-twin/develop/index.html",
       "techSelection": {
         "architecture": "bs",
         "frontend": "native-js",
@@ -82,13 +82,13 @@
         "note": "",
         "selectedAt": "2026-12-23"
       },
-      "startedAt": "",
+      "startedAt": "2026-12-23",
       "baselineCommit": "94241bf8e63d09997c70783c43aad78625e23400",
       "updatedAt": "2026-12-23",
       "devStrategy": {
         "dailyRounds": 0,
         "mode": "manual",
-        "updatedAt": ""
+        "updatedAt": "2026-12-23"
       },
       "releases": []
     },
