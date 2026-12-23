@@ -861,12 +861,12 @@ function hideBanner(id){
   node.className = 'banner';
   node.innerHTML = '';
 }
-function showToast(message){
+function showToast(message, duration){
   const node = $('toast');
   node.textContent = message;
   node.classList.add('show');
   clearTimeout(showToast.timer);
-  showToast.timer = setTimeout(()=>node.classList.remove('show'), 2800);
+  showToast.timer = setTimeout(()=>node.classList.remove('show'), duration || 2800);
 }
 function setFieldError(id, message){
   const node = $(id);
@@ -1603,8 +1603,13 @@ async function startProjectDev(projectKey, dailyRounds){
   showToast((project.name || projectKey) + ' 正在启动研发并发版');
   try{
     const r = await fetch(appUrl('api/projects/'+projectKey+'/start-dev'), {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({dailyRounds})});
-    let j={}; try{ j=await r.json(); }catch(e){}
-    if(!r.ok || j.code!==0) throw new Error(j.message || ('HTTP '+r.status));
+    let j=null; try{ j=await r.json(); }catch(e){ j=null; }
+    if(!j) throw new Error('HTTP '+r.status);
+    if(!r.ok || j.code!==0){
+      const err = new Error(j.message || ('HTTP '+r.status));
+      err.fatal = true;
+      throw err;
+    }
     await loadServerData();
     refreshAll();
     const publish = j.data && j.data.publish;
@@ -1615,9 +1620,13 @@ async function startProjectDev(projectKey, dailyRounds){
       refreshAll();
     }else showToast((project.name || projectKey) + ' 已启动研发，发版未完成：' + ((publish && publish.message) || '请稍后重试发版'));
   }catch(err){
+    if(err && err.fatal){
+      showToast(err.message || '启动研发失败', 5000);
+      return;
+    }
     const started = await waitProjectDeveloping(projectKey);
     refreshAll();
-    showToast(started ? ((project.name || projectKey) + ' 已启动研发，请确认发版结果') : (err.message || '启动研发失败'));
+    showToast(started ? ((project.name || projectKey) + ' 已启动研发，请确认发版结果') : (err.message || '启动研发失败'), started ? 2800 : 5000);
   }
 }
 async function confirmStartDev(){

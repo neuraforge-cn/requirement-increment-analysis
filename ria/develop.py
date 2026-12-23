@@ -183,9 +183,24 @@ def _server_template(stack: str, project_key: str) -> tuple[str, str]:
         ("java", "doc-kb-manager"): ("java-dockb-server.java", "develop/server/src/main/java/ria/app/Server.java"),
     }
     item = mapping.get((stack, project_key))
+    if item:
+        return item
+    generic = {
+        "python": ("generic-python-server.py", "develop/server/app.py"),
+        "nodejs": ("generic-nodejs-server.js", "develop/server/server.js"),
+        "go": ("generic-go-server.go", "develop/server/main.go"),
+        "java": ("generic-java-server.java", "develop/server/src/main/java/ria/app/Server.java"),
+    }
+    item = generic.get(stack)
     if not item:
-        raise StoreError("当前项目尚未提供对应服务端模板")
+        raise StoreError("请选择服务端技术栈")
     return item
+
+
+def _prototype_app_html(project_key: str) -> str:
+    html = prototype_file(project_key).read_text(encoding="utf-8")
+    html = html.replace("· 原型", "· 研发应用").replace("原型页", "研发应用")
+    return html.replace("业务项目原型", "业务项目研发应用")
 
 
 def scaffold_app(project: dict[str, Any]) -> str:
@@ -197,13 +212,9 @@ def scaffold_app(project: dict[str, Any]) -> str:
             "logo-generator": "logo-generator-app.html",
             "doc-kb-manager": "doc-kb-manager-app.html",
         }.get(key)
-        if not template:
-            raise StoreError("当前项目尚未提供对应研发模板")
-        html = _template_text(template)
+        html = _template_text(template) if template else _prototype_app_html(key)
     else:
-        html = prototype_file(key).read_text(encoding="utf-8")
-        html = html.replace("· 原型", "· 研发应用").replace("原型页", "研发应用")
-        html = html.replace("业务项目原型", "业务项目研发应用")
+        html = _prototype_app_html(key)
     write_project_text(key, DEVELOP_REL, html)
     if architecture == "bs":
         stack = str(selection.get("serverStack") or "")

@@ -25,7 +25,7 @@
 
 - **多项目管理**：管理台采用侧栏工作台布局，分为工作台、项目管理、需求中心、研发中心、版本中心和系统管理。项目作为逻辑条目隔离，各有独立原型路径、负责人与基线提交。项目卡片点击不跳转；查看原型请点「原型页面」，查看该项目需求请点「需求清单」。技术选型、启动研发、研发策略、研发记录和版本结项仍走原有接口，入口放在卡片「更多」中。
 - **需求默认改原型**：指定项目的需求无论项目处于原型阶段还是启动研发，都先改 `projects/<key>/prototype/`。启动研发不会让后续需求自动进入开发；只有明确指定对该项目进行研发并领取研发锁后，才基于需求和原型改造研发代码。
-- **启动研发**：项目状态分为原型阶段、启动研发、已交付；默认按静态站点启动。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，也不再显示启动按钮。原型放在 `projects/<key>/prototype/`，启动后把可运行研发代码生成到 `projects/<key>/develop/`，并立即调用 MCP 发版一次，避免后续整包发布覆盖掉线上新生成的研发文件。启动后可改研发策略，也可做版本结项。启动只生成初始研发代码，后续需求仍先改原型。
+- **启动研发**：项目状态分为原型阶段、启动研发、已交付；默认按静态站点启动。启动时仍可记录每天研发修改轮次，但自动研发已关闭，轮次不再触发编码。启动后不能关闭研发，也不再显示启动按钮。原型放在 `projects/<key>/prototype/`，启动后把可运行研发代码生成到 `projects/<key>/develop/`，并立即调用 MCP 发版一次，避免后续整包发布覆盖掉线上新生成的研发文件。没有专用模板的项目会复制当前原型，并生成对应技术栈的通用服务端文件。启动后可改研发策略，也可做版本结项。启动只生成初始研发代码，后续需求仍先改原型。
 - **指定后才编码**：已启动研发的项目，只有收到针对该项目的明确指定后才执行编码。多个 Agent 同时在线时，必须先向线上管理台服务领取项目研发锁；锁被占用则停止，避免对同一项目需求并行开发。管理台服务不改研发代码。过程写入研发记录。
 - **研发锁 MCP**：本服务在 `/mcp` 提供 Streamable HTTP MCP，供 `model-site-monitor` 发现并代理。调用方必须使用代理工具：`web__requirement-increment-analysis__ria_get_dev_status`、`web__requirement-increment-analysis__ria_list_dev_locks`、`web__requirement-increment-analysis__ria_claim_dev_lock`、`web__requirement-increment-analysis__ria_renew_dev_lock`、`web__requirement-increment-analysis__ria_require_dev_lock`、`web__requirement-increment-analysis__ria_release_dev_lock`。锁由线上服务原子写入 `data/dev_locks.json`。
 - **技术选型**：全部默认静态站点，并以标签展示架构与前端。原型阶段可点「技术选型」改为 BS 架构，再选择 Python / Node.js / Go / Java。启动研发后锁定选型，不再显示修改按钮。静态站点不需要选择服务端技术栈。前端仅允许原生 HTML/JS，禁止使用需要 node_modules 依赖的语言或框架。Node.js、Go、Java 开发后不提交 `node_modules`、Go 编译产物、Java `target` / `*.class` / `*.jar` 等非源代码文件。

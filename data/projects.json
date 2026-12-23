@@ -76,15 +76,15 @@
       "prototype": "projects/digital-twin/prototype/index.html",
       "app": "",
       "techSelection": {
-        "architecture": "static",
+        "architecture": "bs",
         "frontend": "native-js",
-        "serverStack": "",
+        "serverStack": "python",
         "note": "",
-        "selectedAt": "2026-12-21"
+        "selectedAt": "2026-12-23"
       },
       "startedAt": "",
       "baselineCommit": "94241bf8e63d09997c70783c43aad78625e23400",
-      "updatedAt": "2026-12-21",
+      "updatedAt": "2026-12-23",
       "devStrategy": {
         "dailyRounds": 0,
         "mode": "manual",
