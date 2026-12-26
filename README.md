@@ -19,7 +19,7 @@
 9. **发布**：调用 MCP `deploy_web_project` 覆盖发布 Python 工程，并传入当前 `branch` 与 `git_url`；每条增量绑定 `baseCommit` 支持回溯。
 10. **发布后同步本地分支**：`git fetch` 后比较本地 `HEAD` 与 `origin/<当前分支>`；本地落后则自动快进同步，再做线上复核。
 
-> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）、`digital-twin`（数字孪生原型）3 个项目、4 条增量记录。只有明确归属某个业务项目的需求才登记；管理平台自身需求不登记。
+> 当前基线：已登记 `logo-generator`（Logo 自动生成软件原型）、`doc-kb-manager`（研发文档与知识库优化平台原型）、`digital-twin`（数字孪生原型）、`wiki`（团队 Wiki 知识库原型）、`ops-ticket`（运维工单闭环原型）5 个项目、6 条增量记录。只有明确归属某个业务项目的需求才登记；管理平台自身需求不登记。
 
 ## 功能
 
@@ -87,8 +87,14 @@ requirement-increment-analysis/
 │   │   ├── prototype/index.html     # 研发文档与知识库优化平台原型
 │   │   ├── develop/                 # 启动研发后生成的研发代码
 │   │   └── releases/V1/             # 版本结项后的只读归档，从 V1 累加
-│   └── digital-twin/
-│       └── prototype/index.html     # 数字孪生园区模型导入、监测、挂载与三维呈现原型
+│   ├── digital-twin/
+│   │   ├── prototype/index.html     # 数字孪生园区模型导入、监测、挂载与三维呈现原型
+│   │   └── develop/                 # 启动研发后生成的研发代码
+│   ├── wiki/
+│   │   ├── prototype/index.html     # 团队 Wiki 知识库原型
+│   │   └── develop/                 # 启动研发后生成的研发代码
+│   └── ops-ticket/
+│       └── prototype/index.html     # 运维工单全闭环原型
 ├── README.md
 ├── AGENT.md                         # 新接手 Agent 标准化作业流程
 └── .mcp-publish.json                # MCP 发布元数据（服务回写）

@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>运维工单闭环 · 原型</title>
+<style>
+  :root{
+    --bg:#0f1620; --panel:#17212e; --panel-2:#1e2a3a; --line:#2c3a4d;
+    --text:#e6edf3; --muted:#9db1c5; --accent:#2dd4bf; --accent-2:#38bdf8;
+    --warn:#f59e0b; --danger:#ef4444; --ok:#34d399; --chip:#223044; --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;font-size:14px}
+  a{color:var(--accent-2);text-decoration:none}
+  .wrap{max-width:1440px;margin:0 auto;padding:0 20px}
+  header.top{border-bottom:1px solid var(--line);padding:22px 0 16px;background:linear-gradient(135deg,#142234 0%,#0f1620 60%)}
+  .top-row{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .kicker{color:var(--accent);font-size:12px;letter-spacing:.16em;text-transform:uppercase;margin-bottom:6px}
+  h1{font-size:24px}
+  .subtitle{color:var(--muted);margin-top:6px;max-width:860px}
+  .back{font-size:13px}
+  .role-box{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .role-box label{color:var(--muted);font-size:12px}
+  nav.tabs{border-bottom:1px solid var(--line);background:#121b26;position:sticky;top:0;z-index:20}
+  .tab-list{display:flex;gap:4px;flex-wrap:wrap}
+  .tab-btn{background:none;border:0;color:var(--muted);padding:12px 16px;font-size:14px;cursor:pointer;border-bottom:2px solid transparent;font-family:inherit}
+  .tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+  main{padding:18px 0 48px}
+  .view{display:none}
+  .view.active{display:block}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .stat .num{font-size:24px;font-weight:700}
+  .stat .lbl{color:var(--muted);font-size:12px;margin-top:4px}
+  .stat.warn .num{color:var(--warn)}
+  .stat.danger .num{color:var(--danger)}
+  .stat.ok .num{color:var(--ok)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .panel h3{font-size:14px;margin-bottom:10px}
+  .layout{display:grid;grid-template-columns:1.15fr .85fr;gap:14px}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+  .field label{font-size:12px;color:var(--muted)}
+  .field input,.field select,.field textarea,select,input[type="search"]{background:var(--panel-2);border:1px solid var(--line);color:var(--text);border-radius:10px;padding:9px 11px;font-family:inherit;font-size:13px}
+  .field textarea{resize:vertical;min-height:84px}
+  .field .err{color:var(--danger);font-size:12px;display:none}
+  .field.invalid .err{display:block}
+  .field.invalid input,.field.invalid select,.field.invalid textarea{border-color:var(--danger)}
+  .btn{background:var(--accent);color:#06251f;border:0;border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;font-family:inherit;font-size:13px}
+  .btn.ghost{background:var(--panel-2);color:var(--text);border:1px solid var(--line)}
+  .btn.warn{background:var(--warn);color:#2a1a00}
+  .btn.danger{background:var(--danger);color:#fff}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-size:12px;font-weight:600}
+  tr.ticket{cursor:pointer}
+  tr.ticket:hover,tr.ticket.active{background:var(--panel-2)}
+  .badge{display:inline-flex;align-items:center;font-size:11px;padding:1px 8px;border-radius:8px;background:var(--chip);color:var(--muted)}
+  .badge.p0{color:#fecaca;background:#3f1d24}
+  .badge.p1{color:#fde68a;background:#3a2d12}
+  .badge.p2{color:#bae6fd;background:#163044}
+  .badge.overdue{color:#fecaca}
+  .badge.ok{color:var(--ok)}
+  .badge.warn{color:var(--warn)}
+  .loop{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+  .loop span{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:12px;color:var(--muted)}
+  .loop span.on{color:var(--text);border-color:var(--accent)}
+  .empty{color:var(--muted);text-align:center;padding:28px 8px}
+  .detail h2{font-size:18px;margin-bottom:8px}
+  .meta{display:flex;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-bottom:10px}
+  .desc{white-space:pre-wrap;margin:10px 0 14px}
+  .timeline{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+  .tl{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel-2)}
+  .tl .who{font-size:12px;color:var(--muted)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .toast{position:fixed;right:18px;bottom:18px;background:#12352f;border:1px solid var(--accent);color:var(--text);padding:10px 14px;border-radius:10px;display:none;z-index:80}
+  .toast.show{display:block}
+  .toast.err{background:#3a1518;border-color:var(--danger)}
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:center;justify-content:center;z-index:50;padding:24px}
+  .modal-mask.open{display:flex}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:560px;width:100%;max-height:84vh;overflow:auto}
+  .modal h3{font-size:16px;margin-bottom:14px}
+  .modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:14px}
+  .hint{color:var(--muted);font-size:12px;margin-top:8px}
+  @media(max-width:1000px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <div>
+        <div class="kicker">业务项目原型 · ops-ticket</div>
+        <h1>运维工单闭环 · 原型</h1>
+        <p class="subtitle">覆盖报障建单、班长受理派单、运维处理协同、报障人验收关闭，以及退回、重开、挂起与超时升级。本原型为前端本地演示，数据保存在浏览器，不接真实账号与消息通道。</p>
+      </div>
+      <div class="role-box">
+        <label for="role">当前角色</label>
+        <select id="role"></select>
+        <a class="back" href="/">← 返回需求增量管理台</a>
+      </div>
+    </div>
+  </div>
+</header>
+<nav class="tabs">
+  <div class="wrap tab-list">
+    <button class="tab-btn active" data-view="board">闭环看板</button>
+    <button class="tab-btn" data-view="list">工单台账</button>
+    <button class="tab-btn" data-view="todo">我的待办</button>
+    <button class="tab-btn" data-view="audit">流转审计</button>
+  </div>
+</nav>
+<main class="wrap">
+  <section class="view active" id="view-board">
+    <div class="loop" id="loop"></div>
+    <div class="stats" id="stats"></div>
+    <div class="panel">
+      <h3>超时与升级</h3>
+      <div id="overdue-list"></div>
+    </div>
+  </section>
+  <section class="view" id="view-list">
+    <div class="toolbar">
+      <input id="q" type="search" placeholder="搜索编号 / 标题 / 系统" autocomplete="off">
+      <select id="filter-status"></select>
+      <select id="filter-priority">
+        <option value="">全部优先级</option>
+        <option value="P0">P0</option>
+        <option value="P1">P1</option>
+        <option value="P2">P2</option>
+      </select>
+      <button class="btn" id="btn-create">新建工单</button>
+      <button class="btn ghost" id="btn-reset">重置筛选</button>
+    </div>
+    <div class="layout">
+      <div class="panel">
+        <table>
+          <thead><tr><th>编号</th><th>标题</th><th>状态</th><th>优先级</th><th>处理人</th><th>SLA</th></tr></thead>
+          <tbody id="ticket-body"></tbody>
+        </table>
+        <div class="empty" id="list-empty" hidden>没有符合条件的工单。</div>
+      </div>
+      <aside class="panel detail" id="detail"></aside>
+    </div>
+  </section>
+  <section class="view" id="view-todo">
+    <div class="panel">
+      <h3 id="todo-title">我的待办</h3>
+      <div id="todo-list"></div>
+    </div>
+  </section>
+  <section class="view" id="view-audit">
+    <div class="panel">
+      <h3>全量流转与操作审计</h3>
+      <div class="timeline" id="audit-list"></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<div class="modal-mask" id="create-mask">
+  <div class="modal">
+    <h3>新建运维工单</h3>
+    <div class="field" id="f-title"><label>标题 *</label><input id="in-title" maxlength="80" placeholder="例如：核心交换机端口闪断"><div class="err">请填写标题</div></div>
+    <div class="field" id="f-system"><label>影响系统 *</label><input id="in-system" maxlength="40" placeholder="例如：园区网 / 监控平台"><div class="err">请填写影响系统</div></div>
+    <div class="field" id="f-type"><label>类型 *</label>
+      <select id="in-type"><option value="">请选择</option><option>故障</option><option>变更</option><option>巡检</option><option>咨询</option></select>
+      <div class="err">请选择类型</div>
+    </div>
+    <div class="field" id="f-priority"><label>优先级 *</label>
+      <select id="in-priority"><option value="">请选择</option><option value="P0">P0 紧急</option><option value="P1">P1 高</option><option value="P2">P2 普通</option></select>
+      <div class="err">请选择优先级</div>
+    </div>
+    <div class="field" id="f-desc"><label>现象与影响 *</label><textarea id="in-desc" maxlength="500" placeholder="描述现象、影响范围、已做操作"></textarea><div class="err">请填写现象与影响</div></div>
+    <p class="hint">P0 两小时闭环，P1 八小时，P2 二十四小时。提交后进入待受理。</p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="btn-save-draft">保存草稿</button>
+      <button class="btn ghost" id="btn-cancel-create">取消</button>
+      <button class="btn" id="btn-submit-create">提交工单</button>
+    </div>
+  </div>
+</div>
+<div class="modal-mask" id="action-mask">
+  <div class="modal">
+    <h3 id="action-title">确认操作</h3>
+    <div class="field" id="f-assignee" hidden><label>指派运维 *</label><select id="in-assignee"></select><div class="err">请选择处理人</div></div>
+    <div class="field" id="f-note"><label id="note-label">说明</label><textarea id="in-note" maxlength="300"></textarea><div class="err" id="note-err">请填写说明</div></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="btn-cancel-action">取消</button>
+      <button class="btn" id="btn-ok-action">确认</button>
+    </div>
+  </div>
+</div>
+<script>
+const STORE_KEY = 'ops-ticket-prototype-v1';
+const ROLES = [
+  {id:'reporter', name:'报障人 · 李敏'},
+  {id:'ops', name:'运维 · 王磊'},
+  {id:'lead', name:'班长 · 赵倩'}
+];
+const STATUS = {
+  draft:'草稿', submitted:'待受理', accepted:'已受理', assigned:'待接单',
+  processing:'处理中', suspended:'已挂起', pending_verify:'待验收',
+  closed:'已关闭', rejected:'已驳回', reopened:'已重开', escalated:'已升级'
+};
+const SLA_HOURS = {P0:2, P1:8, P2:24};
+const LOOP = ['建单','受理','派单','处理','验收','关闭'];
+const OPEN = ['draft','submitted','accepted','assigned','processing','suspended','pending_verify','reopened','escalated'];
+
+function nowIso(){ return new Date().toISOString(); }
+function hoursAgo(h){ return new Date(Date.now() - h*3600*1000).toISOString(); }
+function pad(n){ return String(n).padStart(3,'0'); }
+function uid(){ return 'T'+Date.now().toString(36); }
+
+function seed(){
+  return {
+    seq: 8,
+    role: 'lead',
+    tickets: [
+      ticket('WO-001','核心交换机端口闪断','故障','P0','园区网','submitted', hoursAgo(3.2), '李敏','','核心机房 Gi0/1 间歇 down，办公网大面积丢包。'),
+      ticket('WO-002','监控平台采集延迟','故障','P1','监控平台','processing', hoursAgo(5), '李敏','王磊','部分摄像头心跳超时，大屏刷新变慢。'),
+      ticket('WO-003','夜间变更窗口申请','变更','P2','业务中台','pending_verify', hoursAgo(10), '李敏','王磊','申请周六 01:00 发布配置，已完成预演。'),
+      ticket('WO-004','机房温湿度告警复核','巡检','P1','动环','closed', hoursAgo(30), '李敏','王磊','高温告警已复核，空调滤网已清洗。'),
+      ticket('WO-005','账号权限咨询','咨询','P2','堡垒机','accepted', hoursAgo(1), '李敏','','新同事申请只读巡检账号。'),
+      ticket('WO-006','备份任务失败','故障','P0','备份系统','escalated', hoursAgo(4), '李敏','王磊','连续两晚备份失败，需升级班长协调存储。'),
+      ticket('WO-007','草稿：无线 AP 掉线','故障','P1','无线网','draft', hoursAgo(0.4), '李敏','','三楼 AP 间歇掉线，尚未提交。'),
+      ticket('WO-008','验收退回：打印服务','故障','P2','办公网','processing', hoursAgo(6), '李敏','王磊','报障人反馈仍无法打印，已退回继续处理。')
+    ]
+  };
+}
+function ticket(id, title, type, priority, system, status, createdAt, reporter, assignee, desc){
+  const t = {id, title, type, priority, system, status, createdAt, reporter, assignee, desc, collaborator:'', logs:[]};
+  addLog(t, reporter, '建单', '创建工单并进入' + STATUS[status], createdAt);
+  if(['accepted','assigned','processing','suspended','pending_verify','closed','reopened','escalated'].includes(status) || status==='accepted'){
+    addLog(t, '赵倩', '受理', '班长已受理', createdAt);
+  }
+  if(['assigned','processing','suspended','pending_verify','closed','reopened','escalated'].includes(status)){
+    addLog(t, '赵倩', '派单', '派给 ' + (assignee||'王磊'), createdAt);
+  }
+  if(['processing','suspended','pending_verify','closed'].includes(status)){
+    addLog(t, assignee||'王磊', '接单', '运维开始处理', createdAt);
+  }
+  if(status==='pending_verify') addLog(t, assignee||'王磊', '提交验收', '处理完成，等待报障人验收', createdAt);
+  if(status==='closed'){
+    addLog(t, assignee||'王磊', '提交验收', '处理完成', createdAt);
+    addLog(t, reporter, '验收关闭', '验收通过，工单关闭', createdAt);
+  }
+  if(status==='escalated') addLog(t, '王磊', '升级', '超时风险，升级班长', createdAt);
+  if(id==='WO-008') addLog(t, '李敏', '验收退回', '仍无法打印，退回继续处理', createdAt);
+  return t;
+}
+function addLog(t, actor, action, note, at){
+  t.logs.push({at: at || nowIso(), actor, action, note: note || ''});
+}
+
+let state = load();
+let currentId = state.tickets[0] ? state.tickets[0].id : '';
+let pendingAction = null;
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      const data = JSON.parse(raw);
+      if(data && Array.isArray(data.tickets)) return data;
+    }
+  }catch(e){}
+  return seed();
+}
+function save(){ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+function roleName(){ return (ROLES.find(r => r.id===state.role) || ROLES[0]).name; }
+function actor(){ return roleName().split(' · ')[1]; }
+function ticketById(id){ return state.tickets.find(t => t.id===id); }
+function slaDue(t){ return new Date(t.createdAt).getTime() + SLA_HOURS[t.priority]*3600*1000; }
+function isOverdue(t){ return OPEN.includes(t.status) && t.status!=='draft' && Date.now() > slaDue(t); }
+function slaText(t){
+  if(t.status==='closed' || t.status==='rejected' || t.status==='draft') return '—';
+  const left = slaDue(t) - Date.now();
+  if(left < 0) return '超时 ' + Math.ceil(-left/3600000) + ' 小时';
+  return '剩余 ' + Math.max(1, Math.ceil(left/3600000)) + ' 小时';
+}
+function toast(msg, err){
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(toast.tid);
+  toast.tid = setTimeout(() => { el.className = 'toast'; }, 2600);
+}
+function esc(s){
+  return String(s||'').split('&').join('&amp;').split('<').join('&lt;').split('>').join('&gt;').split('"').join('&quot;').split("'").join('&#39;');
+}
+
+function renderRole(){
+  const sel = document.getElementById('role');
+  sel.innerHTML = ROLES.map(r => '<option value="'+r.id+'">'+r.name+'</option>').join('');
+  sel.value = state.role;
+}
+function renderLoop(){
+  document.getElementById('loop').innerHTML = LOOP.map((name,i) => '<span class="'+(i<5?'on':'')+'">'+ (i+1) + '. ' + name + '</span>').join('<span>→</span>');
+}
+function counts(){
+  const list = state.tickets;
+  const closed = list.filter(t => t.status==='closed').length;
+  const done = list.filter(t => t.status==='closed' || t.status==='rejected').length;
+  return {
+    total: list.length,
+    submitted: list.filter(t => t.status==='submitted').length,
+    processing: list.filter(t => ['accepted','assigned','processing','reopened','escalated','suspended'].includes(t.status)).length,
+    verify: list.filter(t => t.status==='pending_verify').length,
+    overdue: list.filter(isOverdue).length,
+    closed,
+    rate: list.length ? Math.round(closed / list.length * 100) : 0,
+    done
+  };
+}
+function renderStats(){
+  const c = counts();
+  document.getElementById('stats').innerHTML = [
+    ['工单总数', c.total, ''],
+    ['待受理', c.submitted, 'warn'],
+    ['处理中', c.processing, ''],
+    ['待验收', c.verify, 'warn'],
+    ['超时', c.overdue, 'danger'],
+    ['闭环率', c.rate + '%', 'ok']
+  ].map(x => '<div class="stat '+x[2]+'"><div class="num">'+x[1]+'</div><div class="lbl">'+x[0]+'</div></div>').join('');
+}
+function renderOverdue(){
+  const rows = state.tickets.filter(isOverdue);
+  const box = document.getElementById('overdue-list');
+  if(!rows.length){ box.innerHTML = '<div class="empty">当前没有超时工单。</div>'; return; }
+  box.innerHTML = rows.map(t => '<div class="tl"><div class="who">'+esc(t.id)+' · '+esc(STATUS[t.status])+' · '+esc(slaText(t))+'</div><div>'+esc(t.title)+' · '+esc(t.system)+'</div></div>').join('');
+}
+function filtered(){
+  const q = document.getElementById('q').value.trim();
+  const st = document.getElementById('filter-status').value;
+  const pr = document.getElementById('filter-priority').value;
+  return state.tickets.filter(t => {
+    if(st && t.status !== st) return false;
+    if(pr && t.priority !== pr) return false;
+    if(q && !(t.id+t.title+t.system+t.desc).includes(q)) return false;
+    return true;
+  });
+}
+function renderList(){
+  const rows = filtered();
+  const body = document.getElementById('ticket-body');
+  const empty = document.getElementById('list-empty');
+  empty.hidden = rows.length > 0;
+  body.innerHTML = rows.map(t => '<tr class="ticket'+(t.id===currentId?' active':'')+'" data-id="'+t.id+'"><td>'+esc(t.id)+'</td><td>'+esc(t.title)+'<div class="hint">'+esc(t.system)+' · '+esc(t.type)+'</div></td><td><span class="badge">'+esc(STATUS[t.status])+'</span></td><td><span class="badge '+t.priority.toLowerCase()+'">'+t.priority+'</span></td><td>'+esc(t.assignee||'未派单')+'</td><td><span class="badge '+(isOverdue(t)?'overdue':'')+'">'+esc(slaText(t))+'</span></td></tr>').join('');
+  renderDetail();
+}
+function can(t, action){
+  const r = state.role;
+  if(action==='submit' && r==='reporter' && (t.status==='draft' || t.status==='rejected')) return true;
+  if(action==='accept' && r==='lead' && t.status==='submitted') return true;
+  if(action==='reject' && r==='lead' && t.status==='submitted') return true;
+  if(action==='assign' && r==='lead' && (t.status==='accepted' || t.status==='escalated' || t.status==='reopened')) return true;
+  if(action==='take' && r==='ops' && (t.status==='assigned' || (t.status==='reopened' && t.assignee==='王磊'))) return true;
+  if(action==='note' && r==='ops' && ['processing','reopened','escalated'].includes(t.status)) return true;
+  if(action==='collab' && r==='ops' && t.status==='processing') return true;
+  if(action==='suspend' && r==='ops' && t.status==='processing') return true;
+  if(action==='resume' && r==='ops' && t.status==='suspended') return true;
+  if(action==='verify' && r==='ops' && ['processing','reopened','escalated'].includes(t.status)) return true;
+  if(action==='escalate' && (r==='ops' || r==='lead') && ['processing','assigned','accepted','reopened'].includes(t.status)) return true;
+  if(action==='pass' && r==='reporter' && t.status==='pending_verify') return true;
+  if(action==='back' && r==='reporter' && t.status==='pending_verify') return true;
+  if(action==='reopen' && r==='reporter' && t.status==='closed') return true;
+  if(action==='comment') return t.status !== 'draft';
+  return false;
+}
+function renderDetail(){
+  const box = document.getElementById('detail');
+  const t = ticketById(currentId);
+  if(!t){ box.innerHTML = '<div class="empty">请选择一张工单查看闭环进度。</div>'; return; }
+  const acts = [
+    ['submit','提交工单'],['accept','受理'],['reject','驳回'],['assign','派单'],['take','接单'],
+    ['note','处理记录'],['collab','发起协同'],['suspend','挂起'],['resume','恢复处理'],
+    ['verify','提交验收'],['escalate','升级'],['pass','验收通过'],['back','验收退回'],['reopen','重开'],['comment','评论']
+  ].filter(a => can(t, a[0]));
+  box.innerHTML = '<h2>'+esc(t.title)+'</h2>'
+    + '<div class="meta"><span>'+esc(t.id)+'</span><span class="badge">'+esc(STATUS[t.status])+'</span><span class="badge '+t.priority.toLowerCase()+'">'+t.priority+'</span><span>'+esc(t.system)+'</span><span>'+esc(t.type)+'</span></div>'
+    + '<div class="meta"><span>报障人 '+esc(t.reporter)+'</span><span>处理人 '+(esc(t.assignee)||'未派单')+'</span><span>协同 '+(esc(t.collaborator)||'无')+'</span><span class="'+(isOverdue(t)?'badge overdue':'')+'">'+esc(slaText(t))+'</span></div>'
+    + '<div class="desc">'+esc(t.desc)+'</div>'
+    + '<div class="actions">'+acts.map(a => '<button class="btn '+(a[0]==='reject'||a[0]==='back'?'danger':(a[0]==='comment'||a[0]==='note'?'ghost':''))+'" data-act="'+a[0]+'">'+a[1]+'</button>').join('')+'</div>'
+    + (acts.length ? '' : '<p class="hint">当前角色没有可执行动作。可切换角色继续闭环。</p>')
+    + '<h3 style="margin-top:16px">流转记录</h3><div class="timeline">'
+    + t.logs.slice().reverse().map(l => '<div class="tl"><div class="who">'+esc(l.at.replace('T',' ').slice(0,19))+' · '+esc(l.actor)+' · '+esc(l.action)+'</div><div>'+esc(l.note)+'</div></div>').join('')
+    + '</div>';
+}
+function renderTodo(){
+  const r = state.role;
+  let rows = [];
+  if(r==='reporter') rows = state.tickets.filter(t => t.reporter==='李敏' && ['draft','rejected','pending_verify','closed'].includes(t.status));
+  if(r==='ops') rows = state.tickets.filter(t => t.assignee==='王磊' && ['assigned','processing','suspended','reopened','escalated'].includes(t.status));
+  if(r==='lead') rows = state.tickets.filter(t => ['submitted','accepted','escalated','reopened'].includes(t.status) || isOverdue(t));
+  document.getElementById('todo-title').textContent = roleName() + ' 的待办';
+  const box = document.getElementById('todo-list');
+  if(!rows.length){ box.innerHTML = '<div class="empty">当前角色没有待办工单。</div>'; return; }
+  box.innerHTML = rows.map(t => '<div class="tl"><div class="who">'+esc(t.id)+' · '+esc(STATUS[t.status])+' · '+esc(slaText(t))+'</div><div>'+esc(t.title)+'</div><div class="actions"><button class="btn ghost" data-open="'+t.id+'">打开处理</button></div></div>').join('');
+}
+function renderAudit(){
+  const logs = [];
+  state.tickets.forEach(t => t.logs.forEach(l => logs.push({...l, id:t.id, title:t.title})));
+  logs.sort((a,b) => b.at.localeCompare(a.at));
+  const box = document.getElementById('audit-list');
+  if(!logs.length){ box.innerHTML = '<div class="empty">暂无审计记录。</div>'; return; }
+  box.innerHTML = logs.map(l => '<div class="tl"><div class="who">'+esc(l.at.replace('T',' ').slice(0,19))+' · '+esc(l.id)+' · '+esc(l.actor)+' · '+esc(l.action)+'</div><div>'+esc(l.title)+' · '+esc(l.note)+'</div></div>').join('');
+}
+function renderAll(){
+  renderStats(); renderOverdue(); renderList(); renderTodo(); renderAudit();
+}
+function fillStatusFilter(){
+  const sel = document.getElementById('filter-status');
+  sel.innerHTML = '<option value="">全部状态</option>' + Object.keys(STATUS).map(k => '<option value="'+k+'">'+STATUS[k]+'</option>').join('');
+}
+function openCreate(){
+  ['in-title','in-system','in-desc'].forEach(id => document.getElementById(id).value='');
+  document.getElementById('in-type').value='';
+  document.getElementById('in-priority').value='';
+  ['f-title','f-system','f-type','f-priority','f-desc'].forEach(id => document.getElementById(id).classList.remove('invalid'));
+  document.getElementById('create-mask').classList.add('open');
+}
+function closeCreate(){ document.getElementById('create-mask').classList.remove('open'); }
+function validateCreate(){
+  const checks = [
+    ['f-title', document.getElementById('in-title').value.trim()],
+    ['f-system', document.getElementById('in-system').value.trim()],
+    ['f-type', document.getElementById('in-type').value],
+    ['f-priority', document.getElementById('in-priority').value],
+    ['f-desc', document.getElementById('in-desc').value.trim()]
+  ];
+  let ok = true;
+  checks.forEach(([id, val]) => {
+    document.getElementById(id).classList.toggle('invalid', !val);
+    if(!val) ok = false;
+  });
+  return ok;
+}
+function createTicket(asDraft){
+  if(state.role !== 'reporter'){ toast('请切换到报障人后再建单', true); return; }
+  if(!validateCreate()){ toast('请补全必填项', true); return; }
+  state.seq += 1;
+  const t = {
+    id: 'WO-' + pad(state.seq),
+    title: document.getElementById('in-title').value.trim(),
+    system: document.getElementById('in-system').value.trim(),
+    type: document.getElementById('in-type').value,
+    priority: document.getElementById('in-priority').value,
+    desc: document.getElementById('in-desc').value.trim(),
+    status: asDraft ? 'draft' : 'submitted',
+    createdAt: nowIso(),
+    reporter: '李敏',
+    assignee: '',
+    collaborator: '',
+    logs: []
+  };
+  addLog(t, actor(), asDraft ? '保存草稿' : '提交工单', asDraft ? '草稿已保存' : '工单进入待受理');
+  state.tickets.unshift(t);
+  currentId = t.id;
+  save(); closeCreate(); renderAll();
+  toast(asDraft ? '草稿已保存' : '工单已提交，等待班长受理');
+}
+function openAction(act){
+  const t = ticketById(currentId);
+  if(!t || !can(t, act)){ toast('当前角色不能执行该操作', true); return; }
+  pendingAction = act;
+  const titles = {submit:'提交工单', accept:'受理工单', reject:'驳回工单', assign:'派单', take:'接单处理', note:'填写处理记录', collab:'发起协同', suspend:'挂起工单', resume:'恢复处理', verify:'提交验收', escalate:'升级工单', pass:'验收通过并关闭', back:'验收退回', reopen:'重开工单', comment:'添加评论'};
+  document.getElementById('action-title').textContent = titles[act] || '确认操作';
+  document.getElementById('f-assignee').hidden = act !== 'assign';
+  document.getElementById('in-assignee').innerHTML = '<option value="">请选择</option><option>王磊</option><option>周宁</option>';
+  document.getElementById('f-assignee').classList.remove('invalid');
+  const needNote = ['reject','note','collab','suspend','verify','escalate','back','reopen','comment'].includes(act);
+  document.getElementById('note-label').textContent = needNote ? '说明 *' : '说明';
+  document.getElementById('in-note').value = '';
+  document.getElementById('f-note').classList.remove('invalid');
+  document.getElementById('f-note').hidden = ['submit','accept','take','resume','pass'].includes(act);
+  document.getElementById('action-mask').classList.add('open');
+}
+function applyAction(){
+  const t = ticketById(currentId);
+  const act = pendingAction;
+  if(!t || !act){ return; }
+  const note = document.getElementById('in-note').value.trim();
+  const needNote = ['reject','note','collab','suspend','verify','escalate','back','reopen','comment'].includes(act);
+  if(act==='assign' && !document.getElementById('in-assignee').value){
+    document.getElementById('f-assignee').classList.add('invalid');
+    toast('请选择处理人', true); return;
+  }
+  if(needNote && !note){
+    document.getElementById('f-note').classList.add('invalid');
+    toast('请填写说明', true); return;
+  }
+  const who = actor();
+  if(act==='submit'){ t.status='submitted'; addLog(t, who, '提交工单', '工单进入待受理'); }
+  if(act==='accept'){ t.status='accepted'; addLog(t, who, '受理', note || '班长已受理'); }
+  if(act==='reject'){ t.status='rejected'; addLog(t, who, '驳回', note); }
+  if(act==='assign'){ t.assignee = document.getElementById('in-assignee').value; t.status='assigned'; addLog(t, who, '派单', '派给 ' + t.assignee + (note ? ' · ' + note : '')); }
+  if(act==='take'){ t.status='processing'; addLog(t, who, '接单', '运维开始处理'); }
+  if(act==='note'){ addLog(t, who, '处理记录', note); }
+  if(act==='collab'){ t.collaborator = '周宁'; addLog(t, who, '协同', note); }
+  if(act==='suspend'){ t.status='suspended'; addLog(t, who, '挂起', note); }
+  if(act==='resume'){ t.status='processing'; addLog(t, who, '恢复处理', note || '继续处理'); }
+  if(act==='verify'){ t.status='pending_verify'; addLog(t, who, '提交验收', note); }
+  if(act==='escalate'){ t.status='escalated'; addLog(t, who, '升级', note); }
+  if(act==='pass'){ t.status='closed'; addLog(t, who, '验收关闭', '验收通过，工单闭环'); }
+  if(act==='back'){ t.status='processing'; addLog(t, who, '验收退回', note); }
+  if(act==='reopen'){ t.status='reopened'; addLog(t, who, '重开', note); }
+  if(act==='comment'){ addLog(t, who, '评论', note); }
+  save();
+  document.getElementById('action-mask').classList.remove('open');
+  pendingAction = null;
+  renderAll();
+  toast('操作已记录');
+}
+
+document.getElementById('role').addEventListener('change', e => { state.role = e.target.value; save(); renderAll(); });
+document.querySelectorAll('.tab-btn').forEach(btn => btn.addEventListener('click', () => {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('view-'+btn.dataset.view).classList.add('active');
+}));
+document.getElementById('btn-create').addEventListener('click', openCreate);
+document.getElementById('btn-cancel-create').addEventListener('click', closeCreate);
+document.getElementById('btn-save-draft').addEventListener('click', () => createTicket(true));
+document.getElementById('btn-submit-create').addEventListener('click', () => createTicket(false));
+document.getElementById('btn-reset').addEventListener('click', () => {
+  document.getElementById('q').value=''; document.getElementById('filter-status').value=''; document.getElementById('filter-priority').value=''; renderList();
+});
+['q','filter-status','filter-priority'].forEach(id => document.getElementById(id).addEventListener('input', renderList));
+document.getElementById('ticket-body').addEventListener('click', e => {
+  const tr = e.target.closest('tr.ticket'); if(!tr) return;
+  currentId = tr.dataset.id; renderList();
+});
+document.getElementById('detail').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-act]'); if(!btn) return;
+  openAction(btn.dataset.act);
+});
+document.getElementById('todo-list').addEventListener('click', e => {
+  const btn = e.target.closest('button[data-open]'); if(!btn) return;
+  currentId = btn.dataset.open;
+  document.querySelector('.tab-btn[data-view="list"]').click();
+  renderList();
+});
+document.getElementById('btn-cancel-action').addEventListener('click', () => { document.getElementById('action-mask').classList.remove('open'); pendingAction=null; });
+document.getElementById('btn-ok-action').addEventListener('click', applyAction);
+document.addEventListener('keydown', e => {
+  if(e.key==='Escape'){
+    document.getElementById('create-mask').classList.remove('open');
+    document.getElementById('action-mask').classList.remove('open');
+  }
+});
+
+renderRole();
+fillStatusFilter();
+renderLoop();
+renderAll();
+</script>
+</body>
+</html>

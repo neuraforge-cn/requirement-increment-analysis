@@ -117,6 +117,32 @@
         "updatedAt": "2026-12-23"
       },
       "releases": []
+    },
+    {
+      "key": "ops-ticket",
+      "name": "运维工单闭环",
+      "category": "运维保障 / 工单管理",
+      "owner": "运维组",
+      "status": "prototype",
+      "desc": "覆盖报障建单、受理派单、处理协同、验收关闭、退回重开与超时升级的运维工单全闭环。",
+      "prototype": "projects/ops-ticket/prototype/index.html",
+      "app": "",
+      "techSelection": {
+        "architecture": "static",
+        "frontend": "native-js",
+        "serverStack": "",
+        "note": "",
+        "selectedAt": "2026-12-26"
+      },
+      "startedAt": "",
+      "baselineCommit": "f007d1447a60d359ab0397fee1c2ed4bf87b387d",
+      "updatedAt": "2026-12-26",
+      "devStrategy": {
+        "dailyRounds": 0,
+        "mode": "manual",
+        "updatedAt": ""
+      },
+      "releases": []
     }
   ]
 }

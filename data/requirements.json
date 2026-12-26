@@ -1,7 +1,7 @@
 {
   "repo": "neuraforge-cn/requirement-increment-analysis",
   "branch": "app",
-  "generatedAt": "2026-12-21T16:50:00+08:00",
+  "generatedAt": "2026-12-26T21:40:00+08:00",
   "requirements": [
     {
       "id": "INC-001",
@@ -62,6 +62,18 @@
       "versionTag": "v0.1",
       "owner": "知识管理组",
       "createdAt": "2026-12-21"
+    },
+    {
+      "id": "INC-006",
+      "projectKey": "ops-ticket",
+      "rawReq": "我想做一个项目，实现运维工单全闭环功能",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "source": "seed",
+      "versionTag": "v0.1",
+      "owner": "运维组",
+      "createdAt": "2026-12-26"
     }
   ]
 }

@@ -133,6 +133,33 @@
         "branch": "app",
         "baseCommit": "958bcedb356d4d239543ebf5b12a4f18ad79efa0"
       }
+    },
+    {
+      "id": "INC-006",
+      "projectKey": "ops-ticket",
+      "rawReq": "我想做一个项目，实现运维工单全闭环功能",
+      "changeType": "add",
+      "status": "completed",
+      "priority": "P1",
+      "versionTag": "v0.1",
+      "owner": "运维组",
+      "createdAt": "2026-12-26",
+      "beforeSummary": "现有基线含 Logo 自动生成软件、研发文档知识库、数字孪生、团队 Wiki 四个项目，没有运维工单建单、派单、处理、验收与关闭类项目及原型。",
+      "afterSummary": "目标：新建运维工单闭环项目，把报障到关闭做成可演示的全流程。MVP：闭环看板（待受理、处理中、待验收、超时、闭环率）；工单台账检索筛选；报障人建单/草稿/验收/退回/重开；班长受理、驳回、派单、升级；运维接单、处理记录、协同、挂起恢复、提交验收；SLA 按 P0/P1/P2 计时；流转审计。边界：原型为浏览器本地演示，数据保存在 localStorage，不接真实账号、消息通知与后端存储。",
+      "impact": "新增项目原型页 projects/ops-ticket/prototype/index.html；管理台登记项目与 INC-006 增量记录。",
+      "affectedFiles": [
+        "projects/ops-ticket/prototype/index.html",
+        "data/projects.json",
+        "data/records.json",
+        "data/requirements.json",
+        "README.md"
+      ],
+      "note": "项目立项与原型交付",
+      "githubRef": {
+        "repo": "neuraforge-cn/requirement-increment-analysis",
+        "branch": "app",
+        "baseCommit": "f007d1447a60d359ab0397fee1c2ed4bf87b387d"
+      }
     }
   ]
 }
